@@ -1,5 +1,6 @@
 import os
-from datetime import date
+import random
+from datetime import date, timedelta
 
 import pandas as pd
 import streamlit as st
@@ -40,11 +41,59 @@ st.markdown("""
        box-shadow: 0 4px 12px rgba(0,0,0,.15);}
 .card .n {font-size: 2rem; font-weight: 800;} .card .t {opacity: .95;}
 .st-key-chat_panel {
-    position: fixed; bottom: 20px; right: 20px; width: 380px; max-width: 92vw;
+    position: fixed; bottom: 100px; right: 20px; width: 380px; max-width: 92vw;
     z-index: 999999; background: #ffffff; color: #262730;
     border: 3px solid #7950f2; border-radius: 18px;
     box-shadow: 0 8px 30px rgba(112,72,232,.45); padding: 12px 14px;
 }
+.st-key-chat_panel::after {
+    content: ""; position: absolute; bottom: -14px; right: 26px;
+    border: 14px solid transparent; border-top-color: #7950f2; border-bottom: 0;
+}
+.st-key-chat_fab {position: fixed; bottom: 20px; right: 20px; z-index: 1000000; width: 68px;}
+.st-key-chat_fab button {
+    width: 68px; height: 68px; border-radius: 50%; font-size: 2.2rem; padding: 0;
+    background: linear-gradient(135deg,#7048e8,#339af0); border: 3px solid #fff;
+    box-shadow: 0 6px 20px rgba(112,72,232,.6); animation: fabpulse 2.4s infinite;
+}
+.st-key-chat_fab button:hover {transform: scale(1.1);}
+@keyframes fabpulse {
+    0% {box-shadow: 0 0 0 0 rgba(112,72,232,.55);}
+    70% {box-shadow: 0 0 0 16px rgba(112,72,232,0);}
+    100% {box-shadow: 0 0 0 0 rgba(112,72,232,0);}
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+LIGHT = {"theme.base": "light", "theme.backgroundColor": "#ffffff",
+         "theme.secondaryBackgroundColor": "#f3f0ff", "theme.textColor": "#262730"}
+DARK = {"theme.base": "dark", "theme.backgroundColor": "#0e1117",
+        "theme.secondaryBackgroundColor": "#262730", "theme.textColor": "#fafafa"}
+
+dark = st.session_state.get("dark", False)
+if st.session_state.get("_applied_dark", False) != dark:
+    try:  # родната тема на Streamlit (най-добър опит) + CSS по-долу
+        from streamlit import config as _cfg
+        for _k, _v in (DARK if dark else LIGHT).items():
+            _cfg.set_option(_k, _v)
+    except Exception:
+        pass
+    st.session_state["_applied_dark"] = dark
+    st.rerun()
+
+if dark:
+    st.markdown("""
+<style>
+.stApp {background: linear-gradient(135deg,#12121c 0%,#1a1630 50%,#0f1b2d 100%) !important;}
+.stApp, .stApp p, .stApp label, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+.stApp .stMarkdown, .stApp [data-testid="stCaptionContainer"] {color: #fafafa !important;}
+.stTabs [data-baseweb="tab"] {background: #2a2a3d !important; color: #fafafa !important;}
+.stTabs [aria-selected="true"] {background: #3d3d5c !important;}
+.stApp input, .stApp textarea, .stApp [data-baseweb="select"] > div,
+.stApp [data-baseweb="input"] {background: #2a2a3d !important; color: #fafafa !important;}
+.st-key-chat_panel {background: #1e1e2e !important; color: #fafafa !important;}
+[data-testid="stExpander"] {background: #1e1e2e; border-radius: 10px;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -75,7 +124,42 @@ def save(df, path):
     df.to_csv(path, index=False)
 
 
+
+NAMES = ["Иван Петров", "Мария Георгиева", "Георги Димитров", "Елица Стоянова", "Николай Иванов",
+         "Виктория Николова", "Александър Тодоров", "Габриела Христова", "Борис Колев",
+         "Симона Атанасова", "Димитър Василев", "Йоана Петкова", "Стефан Йорданов",
+         "Радостина Маринова", "Мартин Попов", "Никол Дончева", "Калоян Ангелов",
+         "Теодора Златева", "Данаил Костов", "Криста Митева", "Преслав Симеонов",
+         "Ивана Върбанова", "Любомир Филипов", "Анастасия Генчева", "Теодор Борисов",
+         "Дария Тодорова", "Явор Ненов"]
+SUBJECTS = ["Математика", "Български език", "Английски език", "История", "Биология"]
+PROJECTS = ["Проект по темата", "Групов проект", "Презентация", "Реферат", "Изследователски проект"]
+
+
+def make_demo():
+    """27 ученика със случайни, предимно добри оценки (3–6)."""
+    rnd = random.Random()
+    students = pd.DataFrame({"Ученик": NAMES, "Клас": "7 А"})
+    rows = []
+    for name in NAMES:
+        base = rnd.uniform(4.6, 5.9)  # общо ниво на ученика
+        for subj in SUBJECTS:
+            sb = base + rnd.uniform(-0.3, 0.3)
+            for _ in range(4):
+                t = rnd.choice(TYPES)
+                g = min(6, max(3, round(rnd.gauss(sb, 0.55))))
+                d = date(2026, 9, 15) + timedelta(days=rnd.randint(0, 75))
+                note = rnd.choice(PROJECTS) if t == "Проект" else ""
+                rows.append([name, subj, t, float(g), str(d), note])
+    grades = pd.DataFrame(rows, columns=GRADE_COLS).sort_values("Дата").reset_index(drop=True)
+    return students, grades
+
+
 if "students" not in st.session_state:
+    if not os.path.exists(STUDENTS_FILE) and not os.path.exists(GRADES_FILE):
+        _s, _g = make_demo()  # първо стартиране – зареждаме демо данни
+        save(_s, STUDENTS_FILE)
+        save(_g, GRADES_FILE)
     st.session_state.students = load(STUDENTS_FILE, STUDENT_COLS)
 if "grades" not in st.session_state:
     st.session_state.grades = load(GRADES_FILE, GRADE_COLS)
@@ -199,6 +283,7 @@ with st.sidebar:
                  use_container_width=True, type="primary"):
         st.session_state.chat_open = not st.session_state.get("chat_open", False)
         st.rerun()
+    st.toggle("🌙 Тъмна тема  /  ☀️ Светла", key="dark")
     st.divider()
     st.header("⚙️ Настройки")
     weighted = st.toggle("Среден успех с тегла", value=False,
@@ -213,6 +298,15 @@ with st.sidebar:
     if use_claude:
         api_key = st.text_input("Anthropic API ключ", type="password",
                                 value=os.getenv("ANTHROPIC_API_KEY", ""))
+    st.divider()
+    with st.expander("🎲 Демо данни"):
+        st.caption("Заменя текущите ученици и оценки с 27 случайни ученици с добри оценки.")
+        if st.button("Генерирай демо данни", use_container_width=True):
+            _s, _g = make_demo()
+            st.session_state.students, st.session_state.grades = _s, _g
+            save(_s, STUDENTS_FILE)
+            save(_g, GRADES_FILE)
+            st.rerun()
 
 st.markdown('<div class="banner">📒 Дневник за оценки</div>', unsafe_allow_html=True)
 
@@ -335,6 +429,11 @@ with tab4:
 # ---------- Плаващ чатбот (долу вдясно) ----------
 
 
+with st.container(key="chat_fab"):
+    if st.button("🤖", key="fab_btn", help="Отвори/затвори чатбота"):
+        st.session_state.chat_open = not st.session_state.get("chat_open", False)
+        st.rerun()
+
 if st.session_state.get("chat_open"):
     with st.container(key="chat_panel"):
         h1, h2 = st.columns([5, 1])
@@ -346,13 +445,13 @@ if st.session_state.get("chat_open"):
         q = st.chat_input("Попитайте за оценките...", key="chat_q")
         with msgs:
             for m in st.session_state.chat:
-                with st.chat_message(m["role"]):
+                with st.chat_message(m["role"], avatar="🤖" if m["role"] == "assistant" else "🧑‍🏫"):
                     st.markdown(m["content"])
             if q:
                 st.session_state.chat.append({"role": "user", "content": q})
-                with st.chat_message("user"):
+                with st.chat_message("user", avatar="🧑‍🏫"):
                     st.markdown(q)
-                with st.chat_message("assistant"):
+                with st.chat_message("assistant", avatar="🤖"):
                     try:
                         if use_claude and api_key:
                             ans = claude_answer(q, st.session_state.grades, weighted, weights, api_key)
