@@ -1,5 +1,7 @@
+import base64
 import hashlib
 import hmac
+import inspect
 import json
 import os
 import random
@@ -13,7 +15,13 @@ import streamlit.components.v1 as components
 st.set_page_config(page_title="Дневник за оценки", page_icon="📒", layout="wide",
                    initial_sidebar_state="expanded")
 
+# по-новите версии на Streamlit заменят use_container_width с width="stretch"
+STRETCH = ({"width": "stretch"} if "width" in inspect.signature(st.button).parameters
+           else {"use_container_width": True})
+
 DATA_DIR = "data"
+BG_IMG = os.path.join(DATA_DIR, "login_bg.jpg")
+BG_META = os.path.join(DATA_DIR, "login_bg.json")
 USERS_FILE = os.path.join(DATA_DIR, "users.json")
 os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -159,6 +167,61 @@ def sfile(username=None):
 
 def gfile(username=None):
     return os.path.join(user_dir(username), "grades.csv")
+
+
+# ======================= Фон на страницата за вход =======================
+BG_DEFAULT = {"overlay": 55, "blur": 4}
+
+
+def bg_settings():
+    meta = dict(BG_DEFAULT)
+    try:
+        with open(BG_META, encoding="utf-8") as f:
+            meta.update(json.load(f))
+    except Exception:
+        pass
+    return meta
+
+
+@st.cache_data(show_spinner=False)
+def _bg_b64(path, mtime):
+    with open(path, "rb") as f:
+        return base64.b64encode(f.read()).decode()
+
+
+def save_bg(file, overlay, blur):
+    """Записва снимката (смалена, като JPEG) и настройките."""
+    if file is not None:
+        from PIL import Image
+        img = Image.open(file).convert("RGB")
+        img.thumbnail((1600, 1600))
+        img.save(BG_IMG, "JPEG", quality=82, optimize=True)
+    with open(BG_META, "w", encoding="utf-8") as f:
+        json.dump({"overlay": int(overlay), "blur": int(blur)}, f)
+
+
+def remove_bg():
+    for p in (BG_IMG, BG_META):
+        if os.path.exists(p):
+            os.remove(p)
+
+
+def bg_css(is_dark):
+    if not os.path.exists(BG_IMG):
+        return ""
+    m = bg_settings()
+    b64 = _bg_b64(BG_IMG, os.path.getmtime(BG_IMG))
+    a = max(0, min(90, int(m["overlay"]))) / 100
+    rgb = "11,15,25" if is_dark else "244,246,251"
+    card = "rgba(19,26,42,.74)" if is_dark else "rgba(255,255,255,.80)"
+    return f"""<style>
+.stApp::before {{content: ""; position: fixed; inset: -24px; z-index: 0; pointer-events: none;
+    background: linear-gradient(rgba({rgb},{a}), rgba({rgb},{a})), url(data:image/jpeg;base64,{b64}) center / cover no-repeat;
+    filter: blur({int(m["blur"])}px);}}
+.block-container, [data-testid="stHeader"] {{position: relative; z-index: 1;}}
+.st-key-login_card {{background: {card} !important; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);}}
+.login-title {{text-shadow: 0 2px 14px rgba(0,0,0,.35);}}
+</style>"""
 
 
 # ======================= Демо данни =======================
@@ -391,7 +454,7 @@ LOGIN_CSS = """
 
 
 def login_page():
-    st.markdown(LOGIN_CSS, unsafe_allow_html=True)
+    st.markdown(LOGIN_CSS + bg_css(dark), unsafe_allow_html=True)
     st.markdown("""
 <div class="login-hero">
   <div class="login-logo">Д</div>
@@ -408,7 +471,7 @@ def login_page():
                 with st.form("login_form"):
                     u = st.text_input("Потребителско име", placeholder="напр. maria_i")
                     p = st.text_input("Парола", type="password", placeholder="Вашата парола")
-                    if st.form_submit_button("Вход", type="primary", use_container_width=True):
+                    if st.form_submit_button("Вход", type="primary", **STRETCH):
                         users = load_users()
                         rec = users.get(u.strip().lower())
                         if rec and check_pw(p, rec):
@@ -426,7 +489,7 @@ def login_page():
                     p1 = c1.text_input("Парола", type="password", placeholder="поне 6 символа")
                     p2 = c2.text_input("Повторете паролата", type="password")
                     demo = st.checkbox("Започни с демо данни (27 ученика)", value=True)
-                    if st.form_submit_button("Създай профил", type="primary", use_container_width=True):
+                    if st.form_submit_button("Създай профил", type="primary", **STRETCH):
                         uname = u.strip().lower()
                         users = load_users()
                         if not name.strip():
@@ -463,7 +526,7 @@ def class_page():
         st.markdown("**Вашите класове**")
         cols = st.columns(min(len(classes), 4))
         for i, c in enumerate(classes):
-            if cols[i % len(cols)].button(f"{c}", key=f"cls_{c}", use_container_width=True, type="primary"):
+            if cols[i % len(cols)].button(f"{c}", key=f"cls_{c}", **STRETCH, type="primary"):
                 st.session_state.active_class = c
                 st.rerun()
     else:
@@ -501,16 +564,16 @@ def _set_dark():
 with st.sidebar:
     st.markdown(f"**{st.session_state.user['name']}**  \nКлас {cls}")
     c1, c2 = st.columns(2)
-    if c1.button("Смени клас", use_container_width=True):
+    if c1.button("Смени клас", **STRETCH):
         st.session_state.active_class = None
         st.session_state.pop("loaded_class", None)
         st.rerun()
-    if c2.button("Изход", use_container_width=True):
+    if c2.button("Изход", **STRETCH):
         logout()
         st.rerun()
     st.divider()
     if st.button("Отвори чатбота" if not st.session_state.get("chat_open") else "Затвори чатбота",
-                 use_container_width=True, type="primary"):
+                 **STRETCH, type="primary"):
         st.session_state.chat_open = not st.session_state.get("chat_open", False)
         st.rerun()
     st.toggle("Тъмна тема", key="dark_w",
@@ -532,11 +595,34 @@ with st.sidebar:
     st.divider()
     with st.expander("Демо данни"):
         st.caption(f"Заменя учениците и оценките на клас {cls} с 27 случайни ученика с добри оценки.")
-        if st.button("Генерирай демо данни", use_container_width=True):
+        if st.button("Генерирай демо данни", **STRETCH):
             _s, _g = make_demo(cls)
             st.session_state.students, st.session_state.grades = _s, _g
             persist()
             st.rerun()
+    with st.expander("Фон на входа"):
+        st.caption("Снимка зад страницата за вход. Променя се за всички потребители.")
+        _bm = bg_settings()
+        _up = st.file_uploader("Качете снимка", type=["png", "jpg", "jpeg", "webp"], key="bg_up")
+        _ov = st.slider("Затъмняване (%)", 0, 90, int(_bm["overlay"]), 5, key="bg_ov")
+        _bl = st.slider("Размазване", 0, 16, int(_bm["blur"]), 1, key="bg_bl")
+        b1, b2 = st.columns(2)
+        if b1.button("Запази", key="bg_save", **STRETCH, type="primary"):
+            if _up is not None and _up.size > 8 * 1024 * 1024:
+                st.error("Снимката е над 8 MB.")
+            elif _up is None and not os.path.exists(BG_IMG):
+                st.warning("Първо изберете снимка.")
+            else:
+                try:
+                    save_bg(_up, _ov, _bl)
+                    st.success("Фонът е запазен.")
+                except Exception as e:
+                    st.error(f"Файлът не е валидна снимка: {e}")
+        if b2.button("Премахни", key="bg_del", **STRETCH):
+            remove_bg()
+            st.rerun()
+        if os.path.exists(BG_IMG):
+            st.image(BG_IMG, caption="Текущ фон", **STRETCH)
 
 # ======================= Заглавие и карти =======================
 st.markdown(f"""
@@ -603,7 +689,7 @@ with tab1:
                 note = st.text_input("Бележка (по желание)", placeholder="напр. Контролна по дроби")
                 table = pd.DataFrame({"Ученик": names, "Оценка": [""] * len(names)})
                 edited = st.data_editor(
-                    table, hide_index=True, use_container_width=True, disabled=["Ученик"],
+                    table, hide_index=True, **STRETCH, disabled=["Ученик"],
                     key=f"bulk_{cls}",
                     column_config={"Оценка": st.column_config.TextColumn("Оценка (2–6)", max_chars=4)})
                 if st.form_submit_button("Запиши всички оценки", type="primary"):
@@ -645,7 +731,7 @@ with tab2:
         if ft: mask &= g["Тип"].isin(ft)
         st.caption("Можете да редактирате или изтривате редове директно в таблицата.")
         edited = st.data_editor(
-            g[mask], num_rows="dynamic", use_container_width=True, key="grade_editor",
+            g[mask], num_rows="dynamic", **STRETCH, key="grade_editor",
             column_config={
                 "Тип": st.column_config.SelectboxColumn(options=TYPES),
                 "Оценка": st.column_config.NumberColumn(min_value=2, max_value=6, step=0.5),
@@ -690,7 +776,7 @@ with tab3:
 
         styler = res.style.format({"Среден успех": "{:.2f}"})
         styler = (styler.map if hasattr(styler, "map") else styler.applymap)(_color, subset=["Среден успех"])
-        st.dataframe(styler, use_container_width=True, hide_index=True)
+        st.dataframe(styler, **STRETCH, hide_index=True)
         if mode == "Общо по ученик":
             st.bar_chart(res.set_index("Ученик")["Среден успех"], color="#6366f1")
         st.download_button("Изтегли като CSV", res.to_csv(index=False).encode("utf-8-sig"),
@@ -699,7 +785,7 @@ with tab3:
 # ---------- Ученици ----------
 with tab4:
     st.caption(f"Ученици в клас {cls}. Добавяйте, редактирайте или изтривайте.")
-    ed = st.data_editor(st.session_state.students, num_rows="dynamic", use_container_width=True,
+    ed = st.data_editor(st.session_state.students, num_rows="dynamic", **STRETCH,
                         key="students_editor",
                         column_config={"Клас": st.column_config.TextColumn("Клас", default=cls)})
     if st.button("Запази учениците"):
