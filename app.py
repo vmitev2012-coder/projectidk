@@ -25,54 +25,14 @@ STUDENT_COLS = ["Ученик", "Клас"]
 GREETING = ("Здравейте! Питайте ме за средния успех на ученик или клас, "
             "или ми кажете да запиша оценка: „Добави 6 на Иван Петров по математика тест“.")
 
-# ======================= Стилове =======================
-st.markdown("""
-<style>
-.stApp {background: linear-gradient(135deg,#fff0f6 0%,#f3f0ff 45%,#e7f5ff 100%);}
-[data-testid="stSidebar"] {background: linear-gradient(180deg,#7048e8 0%,#4263eb 50%,#1c7ed6 100%);}
-[data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3,
-[data-testid="stSidebar"] label, [data-testid="stSidebar"] p, [data-testid="stSidebar"] span {color:#ffffff !important;}
-[data-testid="stSidebar"] input {color:#262730 !important;}
-.stButton > button, .stDownloadButton > button {border-radius: 12px; border: 2px solid #7950f2; font-weight: 600;}
-.stButton > button[kind="primary"], [data-testid="stBaseButton-primary"],
-[data-testid="stBaseButton-primaryFormSubmit"] {
-    background: linear-gradient(90deg,#ff6b6b,#ff922b); border: none; color: #fff;}
-.stTabs [data-baseweb="tab-list"] {gap: 8px;}
-.stTabs [data-baseweb="tab"] {background: #ffffffaa; border-radius: 12px 12px 0 0; padding: 8px 16px; font-weight: 600;}
-.stTabs [data-baseweb="tab"]:nth-child(1) {border-top: 4px solid #ff6b6b;}
-.stTabs [data-baseweb="tab"]:nth-child(2) {border-top: 4px solid #fcc419;}
-.stTabs [data-baseweb="tab"]:nth-child(3) {border-top: 4px solid #51cf66;}
-.stTabs [data-baseweb="tab"]:nth-child(4) {border-top: 4px solid #339af0;}
-.stTabs [aria-selected="true"] {background: #ffffff;}
-.banner {background: linear-gradient(90deg,#f03e3e,#f76707,#fab005,#40c057,#228be6,#7048e8);
-    color: #fff; padding: 18px 26px; border-radius: 18px; font-size: 2rem; font-weight: 800;
-    box-shadow: 0 6px 18px rgba(0,0,0,.18); margin-bottom: 14px;}
-.cards {display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px;}
-.card {flex: 1; min-width: 160px; color: #fff; padding: 14px 18px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.15);}
-.card .n {font-size: 2rem; font-weight: 800;} .card .t {opacity: .95;}
-.st-key-chat_panel {position: fixed; bottom: 100px; right: 20px; width: 380px; max-width: 92vw;
-    z-index: 999999; background: #ffffff; color: #262730; border: 3px solid #7950f2; border-radius: 18px;
-    box-shadow: 0 8px 30px rgba(112,72,232,.45); padding: 12px 14px;}
-.st-key-chat_panel::after {content: ""; position: absolute; bottom: -14px; right: 26px;
-    border: 14px solid transparent; border-top-color: #7950f2; border-bottom: 0;}
-.st-key-chat_fab {position: fixed; bottom: 20px; right: 20px; z-index: 1000000; width: 68px;}
-.st-key-chat_fab button {width: 68px; height: 68px; border-radius: 50%; font-size: 2.2rem; padding: 0;
-    background: linear-gradient(135deg,#7048e8,#339af0); border: 3px solid #fff;
-    box-shadow: 0 6px 20px rgba(112,72,232,.6); animation: fabpulse 2.4s infinite;}
-.st-key-chat_fab button:hover {transform: scale(1.1);}
-@keyframes fabpulse {0% {box-shadow: 0 0 0 0 rgba(112,72,232,.55);}
-    70% {box-shadow: 0 0 0 16px rgba(112,72,232,0);} 100% {box-shadow: 0 0 0 0 rgba(112,72,232,0);}}
-</style>
-""", unsafe_allow_html=True)
+# ======================= Тема (тъмна по подразбиране) =======================
+LIGHT = {"theme.base": "light", "theme.primaryColor": "#4f46e5", "theme.backgroundColor": "#f4f6fb",
+         "theme.secondaryBackgroundColor": "#ffffff", "theme.textColor": "#1b2130"}
+DARK = {"theme.base": "dark", "theme.primaryColor": "#6366f1", "theme.backgroundColor": "#0b0f19",
+        "theme.secondaryBackgroundColor": "#131a2a", "theme.textColor": "#e6e9f0"}
 
-# ======================= Светла / тъмна тема =======================
-LIGHT = {"theme.base": "light", "theme.backgroundColor": "#ffffff",
-         "theme.secondaryBackgroundColor": "#f3f0ff", "theme.textColor": "#262730"}
-DARK = {"theme.base": "dark", "theme.backgroundColor": "#0e1117",
-        "theme.secondaryBackgroundColor": "#262730", "theme.textColor": "#fafafa"}
-
-dark = st.session_state.get("dark_pref", False)
-if st.session_state.get("_applied_dark", False) != dark:
+dark = st.session_state.get("dark_pref", True)
+if st.session_state.get("_applied_dark", True) != dark:
     try:
         from streamlit import config as _cfg
         for _k, _v in (DARK if dark else LIGHT).items():
@@ -82,20 +42,70 @@ if st.session_state.get("_applied_dark", False) != dark:
     st.session_state["_applied_dark"] = dark
     st.rerun()
 
-if dark:
-    st.markdown("""
-<style>
-.stApp {background: linear-gradient(135deg,#12121c 0%,#1a1630 50%,#0f1b2d 100%) !important;}
-.stApp, .stApp p, .stApp label, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
-.stApp .stMarkdown, .stApp [data-testid="stCaptionContainer"] {color: #fafafa !important;}
-.stTabs [data-baseweb="tab"] {background: #2a2a3d !important; color: #fafafa !important;}
-.stTabs [aria-selected="true"] {background: #3d3d5c !important;}
-.stApp input, .stApp textarea, .stApp [data-baseweb="select"] > div,
-.stApp [data-baseweb="input"] {background: #2a2a3d !important; color: #fafafa !important;}
-.st-key-chat_panel {background: #1e1e2e !important; color: #fafafa !important;}
-[data-testid="stExpander"] {background: #1e1e2e; border-radius: 10px;}
-</style>
-""", unsafe_allow_html=True)
+BASE_CSS = """
+.stApp {background-image: radial-gradient(1100px 520px at 50% -12%, var(--glow), transparent) !important;
+    background-color: var(--bg) !important; font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;}
+[data-testid="stHeader"] {background: transparent !important;}
+.block-container {padding-top: 2rem !important; max-width: 1280px;}
+.stApp p, .stApp label, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4 {color: var(--tx) !important;}
+.stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p {color: var(--mu) !important;}
+h1, h2, h3 {font-weight: 650 !important; letter-spacing: -.01em;}
+[data-testid="stSidebar"] {background: var(--s1) !important; border-right: 1px solid var(--bd);}
+.stButton > button, .stDownloadButton > button {border-radius: 10px; border: 1px solid var(--bd);
+    background: var(--s2); color: var(--tx); font-weight: 500; transition: all .15s ease;}
+.stButton > button:hover, .stDownloadButton > button:hover {border-color: var(--ac); color: var(--ac);}
+.stButton > button[kind="primary"], [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {
+    background: var(--ac) !important; border: 1px solid var(--ac) !important; color: #fff !important;}
+.stButton > button[kind="primary"]:hover, [data-testid="stBaseButton-primary"]:hover,
+[data-testid="stBaseButton-primaryFormSubmit"]:hover {background: var(--ach) !important; border-color: var(--ach) !important;}
+.stApp button[kind="primary"] p, .stApp [data-testid="stBaseButton-primary"] p,
+.stApp [data-testid="stBaseButton-primaryFormSubmit"] p {color: #fff !important;}
+.stTabs [data-baseweb="tab-list"] {gap: 4px; border-bottom: 1px solid var(--bd);}
+.stTabs [data-baseweb="tab"] {background: transparent !important; border: none; padding: 10px 16px; font-weight: 500;}
+.stTabs [data-baseweb="tab"] p {color: var(--mu) !important;}
+.stTabs [aria-selected="true"] p {color: var(--tx) !important;}
+.stTabs [data-baseweb="tab-highlight"] {background: var(--ac) !important; height: 2px;}
+.stApp input, .stApp textarea, .stApp [data-baseweb="select"] > div, .stApp [data-baseweb="input"] {
+    background: var(--s2) !important; color: var(--tx) !important; border-color: var(--bd) !important; border-radius: 10px;}
+[data-testid="stExpander"] {background: var(--s1); border: 1px solid var(--bd) !important; border-radius: 12px;}
+[data-testid="stForm"] {border-color: var(--bd) !important; border-radius: 14px;}
+
+.app-header {display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 4px 0 18px; border-bottom: 1px solid var(--bd); margin-bottom: 22px;}
+.app-title {font-size: 1.5rem; font-weight: 650; letter-spacing: -.01em; color: var(--tx);}
+.app-sub {color: var(--mu); font-size: .9rem; margin-top: 2px;}
+.pill {padding: 5px 14px; border-radius: 999px; background: var(--acs); color: var(--ac);
+    font-weight: 600; font-size: .85rem; border: 1px solid var(--ac); white-space: nowrap;}
+.cards {display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 24px;}
+.card {background: var(--s1); border: 1px solid var(--bd); border-left: 3px solid var(--c);
+    border-radius: 14px; padding: 16px 18px;}
+.card .t {color: var(--mu); font-size: .74rem; text-transform: uppercase; letter-spacing: .07em; font-weight: 600;}
+.card .n {font-size: 1.9rem; font-weight: 650; margin-top: 4px; color: var(--tx);}
+
+.st-key-chat_panel {position: fixed; bottom: 100px; right: 24px; width: 380px; max-width: 92vw;
+    z-index: 999999; background: var(--s1); color: var(--tx); border: 1px solid var(--bd);
+    border-radius: 16px; box-shadow: 0 18px 50px rgba(0,0,0,.45); padding: 12px 14px;}
+.st-key-chat_panel::after {content: ""; position: absolute; bottom: -9px; right: 30px; width: 16px; height: 16px;
+    background: var(--s1); border-right: 1px solid var(--bd); border-bottom: 1px solid var(--bd); transform: rotate(45deg);}
+.st-key-chat_fab {position: fixed; bottom: 24px; right: 24px; z-index: 1000000; width: 60px;}
+.st-key-chat_fab button {width: 60px; height: 60px; border-radius: 50%; font-size: 1.7rem; padding: 0;
+    background: var(--ac) !important; border: none !important; box-shadow: 0 8px 24px rgba(99,102,241,.45);}
+.st-key-chat_fab button:hover {transform: translateY(-2px); background: var(--ach) !important;}
+"""
+
+
+def theme_css(is_dark):
+    if is_dark:
+        v = dict(bg="#0b0f19", s1="#131a2a", s2="#1a2236", bd="#26314a", tx="#e6e9f0", mu="#8b95a9",
+                 ac="#6366f1", ach="#7c7ff5", acs="rgba(99,102,241,.14)", glow="rgba(99,102,241,.16)")
+    else:
+        v = dict(bg="#f4f6fb", s1="#ffffff", s2="#eef1f8", bd="#dfe4ee", tx="#1b2130", mu="#667085",
+                 ac="#4f46e5", ach="#4338ca", acs="rgba(79,70,229,.10)", glow="rgba(79,70,229,.10)")
+    head = ":root {" + "".join(f"--{k}: {x};" for k, x in v.items()) + "}"
+    return "<style>" + head + BASE_CSS + "</style>"
+
+
+st.markdown(theme_css(dark), unsafe_allow_html=True)
 
 
 # ======================= Файлове и потребители =======================
@@ -284,7 +294,7 @@ def try_add_grade(q, students, grades):
         return "Кажете по кой предмет е оценката, напр.: „… по математика“."
     gtype = next((t for t in TYPES if t.lower()[:-1] in ql), "Класна работа")
     add_grades([[student, subject, gtype, grade, str(date.today()), ""]])
-    return f"✅ Записах **{grade:g}** на **{student}** по {subject} ({gtype}) за днес."
+    return f"Записах **{grade:g}** на **{student}** по {subject} ({gtype}) за днес."
 
 
 def local_answer(q, grades, students, weighted, weights):
@@ -310,7 +320,7 @@ def local_answer(q, grades, students, weighted, weights):
         lines += [f"- {r['Тип']}: {r['Среден успех']:.2f} ({r['Брой оценки']})" for _, r in by_type.iterrows()]
         weak = d[pd.to_numeric(d["Оценка"], errors="coerce") < 3]
         if not weak.empty:
-            lines.append(f"⚠️ Слаби оценки: {len(weak)} ({', '.join(weak['Тип'].astype(str) + ' ' + weak['Оценка'].astype(str))})")
+            lines.append(f"Слаби оценки: {len(weak)} ({', '.join(weak['Тип'].astype(str) + ' ' + weak['Оценка'].astype(str))})")
         return "\n".join(lines)
 
     avg_df = averages(data, weighted, weights)
@@ -320,7 +330,7 @@ def local_answer(q, grades, students, weighted, weights):
     if any(k in ql for k in ["слаб", "двойк", "рискъ", "проблем", "под 3"]):
         weak = avg_df[avg_df["Среден успех"] < 3.5].sort_values("Среден успех")
         if weak.empty:
-            return "Няма ученици със среден успех под 3.50 👍"
+            return "Няма ученици със среден успех под 3.50."
         return "Ученици в риск (успех под 3.50):\n" + "\n".join(
             f"- {r['Ученик']}: {r['Среден успех']:.2f}" for _, r in weak.iterrows())
 
@@ -361,61 +371,39 @@ def logout():
 
 LOGIN_CSS = """
 <style>
-.block-container {padding-top: 2.2rem !important; max-width: 1100px;}
-.login-hero {text-align: center; margin: 0 auto 18px auto;}
-.login-logo {width: 92px; height: 92px; margin: 0 auto 10px; border-radius: 26px;
-    display: flex; align-items: center; justify-content: center; font-size: 3rem;
-    background: linear-gradient(135deg,#f03e3e,#f76707,#fab005,#40c057,#228be6,#7048e8);
-    box-shadow: 0 10px 28px rgba(112,72,232,.4);}
-.login-title {font-size: 2.2rem; font-weight: 800; line-height: 1.2;
-    background: linear-gradient(90deg,#7048e8,#228be6,#40c057);
-    -webkit-background-clip: text; background-clip: text; color: transparent;}
-.login-sub {opacity: .75; margin-top: 2px;}
-.chips {display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px;}
-.chip {padding: 5px 12px; border-radius: 999px; font-size: .85rem; font-weight: 600; color: #fff;}
-.st-key-login_card {background: #ffffff; border-radius: 24px; padding: 24px 26px 12px;
-    box-shadow: 0 14px 40px rgba(112,72,232,.22); border: 1px solid rgba(112,72,232,.18);}
-.st-key-login_card [data-baseweb="tab-list"] {gap: 0; background: #f3f0ff; border-radius: 14px; padding: 4px;}
-.st-key-login_card [data-baseweb="tab"] {flex: 1; justify-content: center; margin: 0;
-    border-radius: 10px !important; border-top: none !important; background: transparent !important;}
-.st-key-login_card [data-baseweb="tab"][aria-selected="true"] {
-    background: #ffffff !important; box-shadow: 0 2px 8px rgba(0,0,0,.14);}
-.st-key-login_card [data-baseweb="tab-highlight"], .st-key-login_card [data-baseweb="tab-border"] {display: none;}
+.block-container {padding-top: 3.5rem !important; max-width: 1100px;}
+.login-hero {text-align: center; margin: 0 auto 24px auto;}
+.login-logo {width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 14px; background: var(--ac);
+    color: #fff; font-weight: 700; font-size: 1.6rem; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 28px rgba(99,102,241,.4);}
+.login-title {font-size: 1.7rem; font-weight: 650; letter-spacing: -.01em; color: var(--tx);}
+.login-sub {color: var(--mu); margin-top: 4px;}
+.st-key-login_card {background: var(--s1); border: 1px solid var(--bd); border-radius: 18px;
+    padding: 26px 28px 14px; box-shadow: 0 24px 60px rgba(0,0,0,.35);}
+.st-key-login_card [data-baseweb="tab-list"] {gap: 0; background: var(--s2); border-radius: 12px; padding: 4px; border-bottom: none;}
+.st-key-login_card [data-baseweb="tab"] {flex: 1; justify-content: center; margin: 0; padding: 8px 12px; border-radius: 9px !important;}
+.st-key-login_card [data-baseweb="tab"][aria-selected="true"] {background: var(--s1) !important; box-shadow: 0 1px 4px rgba(0,0,0,.3);}
+.st-key-login_card [data-baseweb="tab-highlight"], .st-key-login_card [data-baseweb="tab-border"] {display: none !important;}
 .st-key-login_card [data-testid="stForm"] {border: none; padding: 8px 0 0;}
-.st-key-login_card input {border-radius: 10px;}
-.st-key-login_card .stButton > button, .st-key-login_card [data-testid="stFormSubmitButton"] button {
-    height: 3rem; font-size: 1.05rem;}
-</style>
-"""
-LOGIN_CSS_DARK = """
-<style>
-.st-key-login_card {background: #1e1e2e !important; border-color: rgba(151,117,250,.35) !important;}
-.st-key-login_card [data-baseweb="tab-list"] {background: #2a2a3d !important;}
-.st-key-login_card [data-baseweb="tab"][aria-selected="true"] {background: #3d3d5c !important;}
+.st-key-login_card [data-testid="stFormSubmitButton"] button {height: 2.9rem; font-size: 1rem;}
 </style>
 """
 
 
 def login_page():
-    st.markdown(LOGIN_CSS + (LOGIN_CSS_DARK if dark else ""), unsafe_allow_html=True)
+    st.markdown(LOGIN_CSS, unsafe_allow_html=True)
     st.markdown("""
 <div class="login-hero">
-  <div class="login-logo">📒</div>
+  <div class="login-logo">Д</div>
   <div class="login-title">Дневник за оценки</div>
   <div class="login-sub">Влезте в профила си или създайте нов</div>
-  <div class="chips">
-    <span class="chip" style="background:#f03e3e">📝 Оценки</span>
-    <span class="chip" style="background:#f08c00">📊 Успех</span>
-    <span class="chip" style="background:#2f9e44">🎓 Класове</span>
-    <span class="chip" style="background:#7048e8">🤖 Чатбот</span>
-  </div>
 </div>
 """, unsafe_allow_html=True)
 
     _, mid, _ = st.columns([1, 1.5, 1])
     with mid:
         with st.container(key="login_card"):
-            t_in, t_up = st.tabs(["🔑 Вход", "📝 Регистрация"])
+            t_in, t_up = st.tabs(["Вход", "Регистрация"])
             with t_in:
                 with st.form("login_form"):
                     u = st.text_input("Потребителско име", placeholder="напр. maria_i")
@@ -464,20 +452,24 @@ def login_page():
 
 
 def class_page():
-    st.markdown('<div class="banner">🎓 Изберете клас</div>', unsafe_allow_html=True)
-    st.markdown(f"### 👋 Здравейте, {st.session_state.user['name']}!")
+    st.markdown(f"""
+<div class="app-header"><div>
+  <div class="app-title">Здравейте, {st.session_state.user['name']}</div>
+  <div class="app-sub">Изберете клас, с който искате да работите</div>
+</div></div>
+""", unsafe_allow_html=True)
     classes = all_classes()
     if classes:
-        st.write("С кой клас ще работите сега?")
+        st.markdown("**Вашите класове**")
         cols = st.columns(min(len(classes), 4))
         for i, c in enumerate(classes):
-            if cols[i % len(cols)].button(f"🎓 {c}", key=f"cls_{c}", use_container_width=True, type="primary"):
+            if cols[i % len(cols)].button(f"{c}", key=f"cls_{c}", use_container_width=True, type="primary"):
                 st.session_state.active_class = c
                 st.rerun()
     else:
         st.info("Все още нямате класове. Създайте първия си клас по-долу.")
     with st.form("new_class"):
-        st.write("➕ **Нов клас**")
+        st.markdown("**Нов клас**")
         new = st.text_input("Име на класа", placeholder="напр. 8 Б")
         if st.form_submit_button("Създай и влез"):
             if new.strip():
@@ -485,7 +477,7 @@ def class_page():
                 st.rerun()
             else:
                 st.error("Въведете име на класа.")
-    if st.button("🚪 Изход"):
+    if st.button("Изход"):
         logout()
         st.rerun()
 
@@ -507,24 +499,24 @@ def _set_dark():
 
 
 with st.sidebar:
-    st.markdown(f"👤 **{st.session_state.user['name']}**  \n🎓 Клас: **{cls}**")
+    st.markdown(f"**{st.session_state.user['name']}**  \nКлас {cls}")
     c1, c2 = st.columns(2)
-    if c1.button("🔄 Клас", use_container_width=True, help="Смени класа"):
+    if c1.button("Смени клас", use_container_width=True):
         st.session_state.active_class = None
         st.session_state.pop("loaded_class", None)
         st.rerun()
-    if c2.button("🚪 Изход", use_container_width=True):
+    if c2.button("Изход", use_container_width=True):
         logout()
         st.rerun()
     st.divider()
-    if st.button("💬 Чатбот" if not st.session_state.get("chat_open") else "✖ Затвори чатбота",
+    if st.button("Отвори чатбота" if not st.session_state.get("chat_open") else "Затвори чатбота",
                  use_container_width=True, type="primary"):
         st.session_state.chat_open = not st.session_state.get("chat_open", False)
         st.rerun()
-    st.toggle("🌙 Тъмна тема  /  ☀️ Светла", key="dark_w",
-              value=st.session_state.get("dark_pref", False), on_change=_set_dark)
+    st.toggle("Тъмна тема", key="dark_w",
+              value=st.session_state.get("dark_pref", True), on_change=_set_dark)
     st.divider()
-    st.header("⚙️ Настройки")
+    st.subheader("Настройки")
     weighted = st.toggle("Среден успех с тегла", value=False,
                          help="Ако е изключено – обикновена средна аритметична.")
     weights = DEFAULT_WEIGHTS.copy()
@@ -538,7 +530,7 @@ with st.sidebar:
         api_key = st.text_input("Anthropic API ключ", type="password",
                                 value=os.getenv("ANTHROPIC_API_KEY", ""))
     st.divider()
-    with st.expander("🎲 Демо данни"):
+    with st.expander("Демо данни"):
         st.caption(f"Заменя учениците и оценките на клас {cls} с 27 случайни ученика с добри оценки.")
         if st.button("Генерирай демо данни", use_container_width=True):
             _s, _g = make_demo(cls)
@@ -547,8 +539,15 @@ with st.sidebar:
             st.rerun()
 
 # ======================= Заглавие и карти =======================
-st.markdown(f'<div class="banner">📒 Дневник за оценки · клас {cls}</div>', unsafe_allow_html=True)
-st.caption("💡 Преместете мишката до левия или десния ръб на екрана, за да се покаже менюто.")
+st.markdown(f"""
+<div class="app-header">
+  <div>
+    <div class="app-title">Дневник за оценки</div>
+    <div class="app-sub">Преместете мишката до левия или десния ръб на екрана, за да отворите менюто</div>
+  </div>
+  <div class="pill">Клас {cls}</div>
+</div>
+""", unsafe_allow_html=True)
 
 _g = st.session_state.grades
 _avg = averages(_g, weighted, weights)
@@ -557,15 +556,15 @@ _risk = int((_avg["Среден успех"] < 3.5).sum()) if not _avg.empty els
 _top = int((_avg["Среден успех"] >= 5.5).sum()) if not _avg.empty else 0
 st.markdown(f"""
 <div class="cards">
-  <div class="card" style="background:linear-gradient(135deg,#7048e8,#9775fa)"><div class="n">{len(st.session_state.students)}</div><div class="t">👩‍🎓 Ученици</div></div>
-  <div class="card" style="background:linear-gradient(135deg,#1c7ed6,#4dabf7)"><div class="n">{len(_g)}</div><div class="t">📝 Оценки</div></div>
-  <div class="card" style="background:linear-gradient(135deg,#2f9e44,#69db7c)"><div class="n">{_all:.2f}</div><div class="t">📊 Среден успех</div></div>
-  <div class="card" style="background:linear-gradient(135deg,#f08c00,#ffd43b)"><div class="n">{_top}</div><div class="t">🌟 Отличници</div></div>
-  <div class="card" style="background:linear-gradient(135deg,#e03131,#ff8787)"><div class="n">{_risk}</div><div class="t">⚠️ В риск (&lt;3.50)</div></div>
+  <div class="card" style="--c:#6366f1"><div class="t">Ученици</div><div class="n">{len(st.session_state.students)}</div></div>
+  <div class="card" style="--c:#38bdf8"><div class="t">Оценки</div><div class="n">{len(_g)}</div></div>
+  <div class="card" style="--c:#22c55e"><div class="t">Среден успех</div><div class="n">{_all:.2f}</div></div>
+  <div class="card" style="--c:#f59e0b"><div class="t">Отличници</div><div class="n">{_top}</div></div>
+  <div class="card" style="--c:#ef4444"><div class="t">В риск (под 3.50)</div><div class="n">{_risk}</div></div>
 </div>
 """, unsafe_allow_html=True)
 
-tab1, tab2, tab3, tab4 = st.tabs(["➕ Нова оценка", "📋 Дневник", "📊 Успех", "👩‍🎓 Ученици"])
+tab1, tab2, tab3, tab4 = st.tabs(["Нова оценка", "Дневник", "Успех", "Ученици"])
 
 # ---------- Нова оценка ----------
 with tab1:
@@ -573,8 +572,8 @@ with tab1:
     if not names:
         st.info("В този клас още няма ученици. Добавете ги в раздел „Ученици“.")
     else:
-        mode_in = st.radio("Как да въведете?", ["✍️ Една оценка", "📝 Целия клас наведнъж"], horizontal=True)
-        if mode_in == "✍️ Една оценка":
+        mode_in = st.radio("Как да въведете?", ["Една оценка", "Целия клас наведнъж"], horizontal=True)
+        if mode_in == "Една оценка":
             with st.form("add_grade", clear_on_submit=True):
                 c1, c2, c3 = st.columns(3)
                 student = c1.selectbox("Ученик", names)
@@ -651,7 +650,7 @@ with tab2:
                 "Тип": st.column_config.SelectboxColumn(options=TYPES),
                 "Оценка": st.column_config.NumberColumn(min_value=2, max_value=6, step=0.5),
             })
-        if st.button("💾 Запази промените"):
+        if st.button("Запази промените"):
             rest = g[~mask]
             st.session_state.grades = pd.concat([rest, edited], ignore_index=True)
             persist()
@@ -675,19 +674,26 @@ with tab3:
             res = res.sort_values("Среден успех", ascending=False)
 
         def _color(v):
-            if v < 3: c = "#ff8787"
-            elif v < 3.5: c = "#ffa94d"
-            elif v < 4.5: c = "#ffe066"
-            elif v < 5.5: c = "#a9e34b"
-            else: c = "#51cf66"
-            return f"background-color: {c}; color: #1b1b1b; font-weight: 700"
+            if dark:
+                bg, fg = ("rgba(239,68,68,.22)", "#f87171") if v < 3 else \
+                         ("rgba(245,158,11,.22)", "#fbbf24") if v < 3.5 else \
+                         ("rgba(234,179,8,.18)", "#facc15") if v < 4.5 else \
+                         ("rgba(34,197,94,.16)", "#4ade80") if v < 5.5 else \
+                         ("rgba(16,185,129,.24)", "#34d399")
+            else:
+                bg, fg = ("#fee2e2", "#b91c1c") if v < 3 else \
+                         ("#ffedd5", "#b45309") if v < 3.5 else \
+                         ("#fef9c3", "#a16207") if v < 4.5 else \
+                         ("#dcfce7", "#15803d") if v < 5.5 else \
+                         ("#d1fae5", "#047857")
+            return f"background-color: {bg}; color: {fg}; font-weight: 600"
 
         styler = res.style.format({"Среден успех": "{:.2f}"})
         styler = (styler.map if hasattr(styler, "map") else styler.applymap)(_color, subset=["Среден успех"])
         st.dataframe(styler, use_container_width=True, hide_index=True)
         if mode == "Общо по ученик":
-            st.bar_chart(res.set_index("Ученик")["Среден успех"], color="#7950f2")
-        st.download_button("⬇️ Изтегли като CSV", res.to_csv(index=False).encode("utf-8-sig"),
+            st.bar_chart(res.set_index("Ученик")["Среден успех"], color="#6366f1")
+        st.download_button("Изтегли като CSV", res.to_csv(index=False).encode("utf-8-sig"),
                            "uspeh.csv", "text/csv")
 
 # ---------- Ученици ----------
@@ -696,7 +702,7 @@ with tab4:
     ed = st.data_editor(st.session_state.students, num_rows="dynamic", use_container_width=True,
                         key="students_editor",
                         column_config={"Клас": st.column_config.TextColumn("Клас", default=cls)})
-    if st.button("💾 Запази учениците"):
+    if st.button("Запази учениците"):
         ed = ed.dropna(subset=["Ученик"]).copy()
         ed["Клас"] = ed["Клас"].fillna(cls).replace("", cls)
         st.session_state.students = ed.reset_index(drop=True)
@@ -714,19 +720,19 @@ with st.container(key="chat_fab"):
 if st.session_state.get("chat_open"):
     with st.container(key="chat_panel"):
         h1, h2 = st.columns([5, 1])
-        h1.markdown("**🤖 Асистент за оценки**")
-        if h2.button("✖", key="close_chat"):
+        h1.markdown("**Асистент за оценки**")
+        if h2.button("✕", key="close_chat"):
             st.session_state.chat_open = False
             st.rerun()
         msgs = st.container(height=320)
         q = st.chat_input("Попитайте за оценките...", key="chat_q")
         with msgs:
             for m in st.session_state.chat:
-                with st.chat_message(m["role"], avatar="🤖" if m["role"] == "assistant" else "🧑‍🏫"):
+                with st.chat_message(m["role"], avatar="🤖" if m["role"] == "assistant" else "user"):
                     st.markdown(m["content"])
             if q:
                 st.session_state.chat.append({"role": "user", "content": q})
-                with st.chat_message("user", avatar="🧑‍🏫"):
+                with st.chat_message("user"):
                     st.markdown(q)
                 with st.chat_message("assistant", avatar="🤖"):
                     try:
@@ -763,9 +769,9 @@ st.markdown("""
   [data-testid="stSidebarCollapseButton"], [data-testid="stExpandSidebarButton"],
   [data-testid="stSidebarCollapsedControl"] {display: none !important;}
   body::before, body::after {
-    content: ""; position: fixed; top: 0; bottom: 0; width: 5px; z-index: 1000000;
-    pointer-events: none; opacity: .6;
-    background: linear-gradient(180deg,#7048e8,#339af0,#51cf66);
+    content: ""; position: fixed; top: 0; bottom: 0; width: 3px; z-index: 1000000;
+    pointer-events: none; opacity: .4;
+    background: var(--ac);
   }
   body::before {left: 0;} body::after {right: 0;}
 }
