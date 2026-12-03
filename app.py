@@ -30,8 +30,9 @@ DEFAULT_WEIGHTS = {"Тест": 2.0, "Проект": 2.0, "Класна рабо�
                    "Домашна": 1.0, "Устно изпитване": 2.0, "Участие": 1.0}
 GRADE_COLS = ["Ученик", "Предмет", "Тип", "Оценка", "Дата", "Бележка"]
 STUDENT_COLS = ["Ученик", "Клас"]
-GREETING = ("Здравейте! Питайте ме за средния успех на ученик или клас, "
-            "или ми кажете да запиша оценка: „Добави 6 на Иван Петров по математика тест“.")
+GREETING = ("Здравейте! Питайте ме за средния успех на ученик или клас. Мога и да записвам: "
+            "„Добави 6 на Иван Петров по математика тест“, "
+            "„Добави 10 случайни ученика с оценки“ или „Напиши случайни оценки на всички по история“.")
 
 # ======================= Тема (тъмна по подразбиране) =======================
 LIGHT = {"theme.base": "light", "theme.primaryColor": "#4f46e5", "theme.backgroundColor": "#f4f6fb",
@@ -358,6 +359,143 @@ def try_add_grade(q, students, grades):
     gtype = next((t for t in TYPES if t.lower()[:-1] in ql), "Класна работа")
     add_grades([[student, subject, gtype, grade, str(date.today()), ""]])
     return f"Записах **{grade:g}** на **{student}** по {subject} ({gtype}) за днес."
+
+
+# ---------- Чатбот: случайни ученици и оценки ----------
+MALE = ["Александър", "Борис", "Виктор", "Георги", "Даниел", "Димитър", "Емил", "Живко", "Иван", "Кирил",
+        "Красимир", "Любен", "Михаил", "Никола", "Николай", "Огнян", "Павел", "Петър", "Радослав", "Румен",
+        "Самуил", "Стоян", "Тодор", "Филип", "Христо", "Цветан", "Ясен", "Атанас", "Благой", "Владимир"]
+FEMALE = ["Александра", "Биляна", "Валентина", "Венера", "Гергана", "Диана", "Десислава", "Елена", "Жасмин",
+          "Ива", "Калина", "Лилия", "Мила", "Невена", "Никол", "Ралица", "Румяна", "Силвия", "Стела", "Татяна",
+          "Цветелина", "Христина", "Яна", "Албена", "Боряна", "Весела", "Деница", "Златина", "Лора", "Мартина"]
+STEMS = ["Петров", "Иванов", "Георгиев", "Димитров", "Стоянов", "Николов", "Тодоров", "Христов", "Колев",
+         "Атанасов", "Василев", "Петков", "Йорданов", "Маринов", "Попов", "Дончев", "Ангелов", "Златев",
+         "Костов", "Митев", "Симеонов", "Върбанов", "Филипов", "Генчев", "Борисов", "Ненов", "Славов",
+         "Радев", "Желязков", "Станчев"]
+NUMW = {"един": 1, "една": 1, "два": 2, "две": 2, "три": 3, "четири": 4, "пет": 5, "шест": 6, "седем": 7,
+        "осем": 8, "девет": 9, "десет": 10, "петнайсет": 15, "петнадесет": 15, "двайсет": 20,
+        "двадесет": 20, "трийсет": 30, "тридесет": 30}
+LEVELS = {"слаб": (2.6, 4.0, 2), "средн": (3.5, 4.8, 3), "отлич": (5.4, 6.0, 5), "добр": (4.4, 5.9, 3)}
+LEVEL_NAMES = {"слаб": "слаби", "средн": "средни", "отлич": "отлични", "добр": "добри"}
+MAX_NEW = 40
+
+
+def random_names(n, taken):
+    rnd = random.Random()
+    taken, out, tries = set(taken), [], 0
+    while len(out) < n and tries < 20000:
+        tries += 1
+        nm = (f"{rnd.choice(MALE)} {rnd.choice(STEMS)}" if rnd.random() < 0.5
+              else f"{rnd.choice(FEMALE)} {rnd.choice(STEMS)}а")
+        if nm not in taken:
+            taken.add(nm)
+            out.append(nm)
+    return out
+
+
+def level_from(ql):
+    return next((k for k in ("слаб", "средн", "отлич", "добр") if k in ql), "добр")
+
+
+def gen_grades(names, subjects, n_each, level):
+    lo, hi, mn = LEVELS[level]
+    rnd, rows = random.Random(), []
+    for name in names:
+        base = rnd.uniform(lo, hi)
+        for subj in subjects:
+            sb = base + rnd.uniform(-0.3, 0.3)
+            for _ in range(n_each):
+                t = rnd.choice(TYPES)
+                g = min(6, max(mn, round(rnd.gauss(sb, 0.55))))
+                d = date.today() - timedelta(days=rnd.randint(0, 60))
+                note = rnd.choice(PROJECTS) if t == "Проект" else ""
+                rows.append([name, subj, t, float(g), str(d), note])
+    return rows
+
+
+def known_subject(ql, grades):
+    known = set(grades["Предмет"].dropna().astype(str)) | set(SUBJECTS)
+    return next((x for x in known if x.lower()[:6] in ql), None)
+
+
+def _list_names(names, k=6):
+    return ", ".join(names[:k]) + (f" и още {len(names) - k}" if len(names) > k else "")
+
+
+def try_add_students(q):
+    """„Добави 10 случайни ученика с оценки“ / „Добави ученик Иван Петров“."""
+    ql = q.lower()
+    if not re.search(r"ученик|ученици|ученичк|деца", ql):
+        return None
+    if not any(v in ql for v in ["добави", "създай", "генерирай", "направи", "сложи", "запиши"]):
+        return None
+    ss = st.session_state
+    taken = set(ss.students["Ученик"]) | set(ss.other_students["Ученик"])
+    cls = ss.active_class
+    want_grades = "без оценки" not in ql
+    subj = known_subject(ql, ss.grades)
+    subjects = [subj] if subj else SUBJECTS
+    level = level_from(ql)
+
+    # конкретен ученик по име
+    nm = re.search(r"ученик(?:а|ът)?\s+([А-Я][а-я]+(?:\s+[А-Я][а-я]+)?)", q)
+    random_req = "случайн" in ql or re.search(r"\d", ql) or any(re.search(rf"\b{w}\b", ql) for w in NUMW)
+    if nm and not random_req:
+        name = nm.group(1)
+        if name in taken:
+            return f"Ученик {name} вече съществува."
+        ss.students = pd.concat([ss.students, pd.DataFrame({"Ученик": [name], "Клас": [cls]})], ignore_index=True)
+        rows = gen_grades([name], subjects, 3, level) if "оценк" in ql else []
+        if rows:
+            ss.grades = pd.concat([ss.grades, pd.DataFrame(rows, columns=GRADE_COLS)], ignore_index=True)
+        persist()
+        return f"Добавих ученика **{name}** в клас {cls}" + (f" и записах {len(rows)} оценки." if rows else ".")
+
+    n = None
+    m = re.search(r"\b(\d{1,3})\b", ql)
+    if m:
+        n = int(m.group(1))
+    else:
+        n = next((v for w, v in NUMW.items() if re.search(rf"\b{w}\b", ql)), None)
+    n = max(1, min(MAX_NEW, n or 5))
+    names = random_names(n, taken)
+    if not names:
+        return "Не успях да измисля нови имена."
+    ss.students = pd.concat([ss.students, pd.DataFrame({"Ученик": names, "Клас": cls})], ignore_index=True)
+    rows = gen_grades(names, subjects, 3 if subj else 2, level) if want_grades else []
+    if rows:
+        ss.grades = pd.concat([ss.grades, pd.DataFrame(rows, columns=GRADE_COLS)], ignore_index=True)
+    persist()
+    msg = f"Добавих **{len(names)}** нови ученика в клас {cls}: {_list_names(names)}."
+    if rows:
+        msg += (f" Записах им {len(rows)} случайни оценки ({LEVEL_NAMES[level]} резултати"
+                f"{', по ' + subj if subj else ''}).")
+    return msg
+
+
+def try_random_grades(q, students, grades):
+    """„Напиши случайни оценки на всички по математика“ / „… на Иван Петров“."""
+    ql = q.lower()
+    if "случайн" not in ql or "оценк" not in ql:
+        return None
+    if not any(v in ql for v in ["напиши", "постави", "сложи", "добави", "запиши", "генерирай", "дай"]):
+        return None
+    student = find_student(q, students)
+    if not student and not any(k in ql for k in ["всички", "класа", "целия", "всеки"]):
+        return None  # вероятно е „добави N случайни ученика с оценки“
+    names = [student] if student else students["Ученик"].astype(str).tolist()
+    if not names:
+        return "В този клас няма ученици."
+    subj = known_subject(ql, grades)
+    subjects = [subj] if subj else SUBJECTS
+    m = re.search(r"(\d{1,2})\s*(?:случайни\s+)?оценк", ql)
+    n_each = max(1, min(10, int(m.group(1)))) if m else (2 if subj else 1)
+    level = level_from(ql)
+    rows = gen_grades(names, subjects, n_each, level)
+    add_grades(rows)
+    who = student if student else f"всички {len(names)} ученика"
+    return (f"Записах **{len(rows)}** случайни оценки на {who} "
+            f"({LEVEL_NAMES[level]} резултати{', по ' + subj if subj else ', по всички предмети'}).")
 
 
 def local_answer(q, grades, students, weighted, weights):
@@ -822,7 +960,9 @@ if st.session_state.get("chat_open"):
                     st.markdown(q)
                 with st.chat_message("assistant", avatar="🤖"):
                     try:
-                        ans = try_add_grade(q, st.session_state.students, st.session_state.grades)
+                        ans = (try_random_grades(q, st.session_state.students, st.session_state.grades)
+                               or try_add_students(q)
+                               or try_add_grade(q, st.session_state.students, st.session_state.grades))
                         if ans:
                             pass
                         elif use_claude and api_key:
