@@ -1,13 +1,31 @@
+import hashlib
+import hmac
+import json
 import os
 import random
+import re
 from datetime import date, timedelta
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
-st.set_page_config(page_title="Дневник за оценки", page_icon="📒", layout="wide")
+st.set_page_config(page_title="Дневник за оценки", page_icon="📒", layout="wide",
+                   initial_sidebar_state="expanded")
 
+DATA_DIR = "data"
+USERS_FILE = os.path.join(DATA_DIR, "users.json")
+os.makedirs(DATA_DIR, exist_ok=True)
 
+TYPES = ["Тест", "Проект", "Класна работа", "Контролна", "Домашна", "Устно изпитване", "Участие"]
+DEFAULT_WEIGHTS = {"Тест": 2.0, "Проект": 2.0, "Класна работа": 3.0, "Контролна": 3.0,
+                   "Домашна": 1.0, "Устно изпитване": 2.0, "Участие": 1.0}
+GRADE_COLS = ["Ученик", "Предмет", "Тип", "Оценка", "Дата", "Бележка"]
+STUDENT_COLS = ["Ученик", "Клас"]
+GREETING = ("Здравейте! Питайте ме за средния успех на ученик или клас, "
+            "или ми кажете да запиша оценка: „Добави 6 на Иван Петров по математика тест“.")
+
+# ======================= Стилове =======================
 st.markdown("""
 <style>
 .stApp {background: linear-gradient(135deg,#fff0f6 0%,#f3f0ff 45%,#e7f5ff 100%);}
@@ -15,65 +33,47 @@ st.markdown("""
 [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3,
 [data-testid="stSidebar"] label, [data-testid="stSidebar"] p, [data-testid="stSidebar"] span {color:#ffffff !important;}
 [data-testid="stSidebar"] input {color:#262730 !important;}
-.stButton > button, .stDownloadButton > button {
-    border-radius: 12px; border: 2px solid #7950f2; font-weight: 600;
-}
+.stButton > button, .stDownloadButton > button {border-radius: 12px; border: 2px solid #7950f2; font-weight: 600;}
 .stButton > button[kind="primary"], [data-testid="stBaseButton-primary"],
 [data-testid="stBaseButton-primaryFormSubmit"] {
-    background: linear-gradient(90deg,#ff6b6b,#ff922b); border: none; color: #fff;
-}
+    background: linear-gradient(90deg,#ff6b6b,#ff922b); border: none; color: #fff;}
 .stTabs [data-baseweb="tab-list"] {gap: 8px;}
-.stTabs [data-baseweb="tab"] {
-    background: #ffffffaa; border-radius: 12px 12px 0 0; padding: 8px 16px; font-weight: 600;
-}
+.stTabs [data-baseweb="tab"] {background: #ffffffaa; border-radius: 12px 12px 0 0; padding: 8px 16px; font-weight: 600;}
 .stTabs [data-baseweb="tab"]:nth-child(1) {border-top: 4px solid #ff6b6b;}
 .stTabs [data-baseweb="tab"]:nth-child(2) {border-top: 4px solid #fcc419;}
 .stTabs [data-baseweb="tab"]:nth-child(3) {border-top: 4px solid #51cf66;}
 .stTabs [data-baseweb="tab"]:nth-child(4) {border-top: 4px solid #339af0;}
 .stTabs [aria-selected="true"] {background: #ffffff;}
-.banner {
-    background: linear-gradient(90deg,#f03e3e,#f76707,#fab005,#40c057,#228be6,#7048e8);
+.banner {background: linear-gradient(90deg,#f03e3e,#f76707,#fab005,#40c057,#228be6,#7048e8);
     color: #fff; padding: 18px 26px; border-radius: 18px; font-size: 2rem; font-weight: 800;
-    box-shadow: 0 6px 18px rgba(0,0,0,.18); margin-bottom: 14px;
-}
+    box-shadow: 0 6px 18px rgba(0,0,0,.18); margin-bottom: 14px;}
 .cards {display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px;}
-.card {flex: 1; min-width: 160px; color: #fff; padding: 14px 18px; border-radius: 16px;
-       box-shadow: 0 4px 12px rgba(0,0,0,.15);}
+.card {flex: 1; min-width: 160px; color: #fff; padding: 14px 18px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.15);}
 .card .n {font-size: 2rem; font-weight: 800;} .card .t {opacity: .95;}
-.st-key-chat_panel {
-    position: fixed; bottom: 100px; right: 20px; width: 380px; max-width: 92vw;
-    z-index: 999999; background: #ffffff; color: #262730;
-    border: 3px solid #7950f2; border-radius: 18px;
-    box-shadow: 0 8px 30px rgba(112,72,232,.45); padding: 12px 14px;
-}
-.st-key-chat_panel::after {
-    content: ""; position: absolute; bottom: -14px; right: 26px;
-    border: 14px solid transparent; border-top-color: #7950f2; border-bottom: 0;
-}
+.st-key-chat_panel {position: fixed; bottom: 100px; right: 20px; width: 380px; max-width: 92vw;
+    z-index: 999999; background: #ffffff; color: #262730; border: 3px solid #7950f2; border-radius: 18px;
+    box-shadow: 0 8px 30px rgba(112,72,232,.45); padding: 12px 14px;}
+.st-key-chat_panel::after {content: ""; position: absolute; bottom: -14px; right: 26px;
+    border: 14px solid transparent; border-top-color: #7950f2; border-bottom: 0;}
 .st-key-chat_fab {position: fixed; bottom: 20px; right: 20px; z-index: 1000000; width: 68px;}
-.st-key-chat_fab button {
-    width: 68px; height: 68px; border-radius: 50%; font-size: 2.2rem; padding: 0;
+.st-key-chat_fab button {width: 68px; height: 68px; border-radius: 50%; font-size: 2.2rem; padding: 0;
     background: linear-gradient(135deg,#7048e8,#339af0); border: 3px solid #fff;
-    box-shadow: 0 6px 20px rgba(112,72,232,.6); animation: fabpulse 2.4s infinite;
-}
+    box-shadow: 0 6px 20px rgba(112,72,232,.6); animation: fabpulse 2.4s infinite;}
 .st-key-chat_fab button:hover {transform: scale(1.1);}
-@keyframes fabpulse {
-    0% {box-shadow: 0 0 0 0 rgba(112,72,232,.55);}
-    70% {box-shadow: 0 0 0 16px rgba(112,72,232,0);}
-    100% {box-shadow: 0 0 0 0 rgba(112,72,232,0);}
-}
+@keyframes fabpulse {0% {box-shadow: 0 0 0 0 rgba(112,72,232,.55);}
+    70% {box-shadow: 0 0 0 16px rgba(112,72,232,0);} 100% {box-shadow: 0 0 0 0 rgba(112,72,232,0);}}
 </style>
 """, unsafe_allow_html=True)
 
-
+# ======================= Светла / тъмна тема =======================
 LIGHT = {"theme.base": "light", "theme.backgroundColor": "#ffffff",
          "theme.secondaryBackgroundColor": "#f3f0ff", "theme.textColor": "#262730"}
 DARK = {"theme.base": "dark", "theme.backgroundColor": "#0e1117",
         "theme.secondaryBackgroundColor": "#262730", "theme.textColor": "#fafafa"}
 
-dark = st.session_state.get("dark", False)
+dark = st.session_state.get("dark_pref", False)
 if st.session_state.get("_applied_dark", False) != dark:
-    try:  # родната тема на Streamlit (най-добър опит) + CSS по-долу
+    try:
         from streamlit import config as _cfg
         for _k, _v in (DARK if dark else LIGHT).items():
             _cfg.set_option(_k, _v)
@@ -97,19 +97,8 @@ if dark:
 </style>
 """, unsafe_allow_html=True)
 
-DATA_DIR = "data"
-STUDENTS_FILE = os.path.join(DATA_DIR, "students.csv")
-GRADES_FILE = os.path.join(DATA_DIR, "grades.csv")
-os.makedirs(DATA_DIR, exist_ok=True)
 
-TYPES = ["Тест", "Проект", "Класна работа", "Контролна", "Домашна", "Устно изпитване", "Участие"]
-DEFAULT_WEIGHTS = {"Тест": 2.0, "Проект": 2.0, "Класна работа": 3.0, "Контролна": 3.0,
-                   "Домашна": 1.0, "Устно изпитване": 2.0, "Участие": 1.0}
-GRADE_COLS = ["Ученик", "Предмет", "Тип", "Оценка", "Дата", "Бележка"]
-STUDENT_COLS = ["Ученик", "Клас"]
-
-
-# ---------- Данни ----------
+# ======================= Файлове и потребители =======================
 def load(path, cols):
     if os.path.exists(path):
         df = pd.read_csv(path)
@@ -124,7 +113,45 @@ def save(df, path):
     df.to_csv(path, index=False)
 
 
+def load_users():
+    if os.path.exists(USERS_FILE):
+        with open(USERS_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    return {}
 
+
+def save_users(users):
+    with open(USERS_FILE, "w", encoding="utf-8") as f:
+        json.dump(users, f, ensure_ascii=False, indent=2)
+
+
+def hash_pw(pw, salt=None):
+    salt = salt or os.urandom(16)
+    h = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt, 200_000)
+    return salt.hex(), h.hex()
+
+
+def check_pw(pw, rec):
+    _, h = hash_pw(pw, bytes.fromhex(rec["salt"]))
+    return hmac.compare_digest(h, rec["hash"])
+
+
+def user_dir(username=None):
+    username = username or st.session_state.user["username"]
+    d = os.path.join(DATA_DIR, "users", username)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def sfile(username=None):
+    return os.path.join(user_dir(username), "students.csv")
+
+
+def gfile(username=None):
+    return os.path.join(user_dir(username), "grades.csv")
+
+
+# ======================= Демо данни =======================
 NAMES = ["Иван Петров", "Мария Георгиева", "Георги Димитров", "Елица Стоянова", "Николай Иванов",
          "Виктория Николова", "Александър Тодоров", "Габриела Христова", "Борис Колев",
          "Симона Атанасова", "Димитър Василев", "Йоана Петкова", "Стефан Йорданов",
@@ -136,13 +163,13 @@ SUBJECTS = ["Математика", "Български език", "Англий
 PROJECTS = ["Проект по темата", "Групов проект", "Презентация", "Реферат", "Изследователски проект"]
 
 
-def make_demo():
+def make_demo(cls="7 А"):
     """27 ученика със случайни, предимно добри оценки (3–6)."""
     rnd = random.Random()
-    students = pd.DataFrame({"Ученик": NAMES, "Клас": "7 А"})
+    students = pd.DataFrame({"Ученик": NAMES, "Клас": cls})
     rows = []
     for name in NAMES:
-        base = rnd.uniform(4.6, 5.9)  # общо ниво на ученика
+        base = rnd.uniform(4.6, 5.9)
         for subj in SUBJECTS:
             sb = base + rnd.uniform(-0.3, 0.3)
             for _ in range(4):
@@ -155,21 +182,35 @@ def make_demo():
     return students, grades
 
 
-if "students" not in st.session_state:
-    if not os.path.exists(STUDENTS_FILE) and not os.path.exists(GRADES_FILE):
-        _s, _g = make_demo()  # първо стартиране – зареждаме демо данни
-        save(_s, STUDENTS_FILE)
-        save(_g, GRADES_FILE)
-    st.session_state.students = load(STUDENTS_FILE, STUDENT_COLS)
-if "grades" not in st.session_state:
-    st.session_state.grades = load(GRADES_FILE, GRADE_COLS)
-if "chat" not in st.session_state:
-    st.session_state.chat = [{"role": "assistant",
-                              "content": "Здравейте! Питайте ме за средния успех на ученик или клас, "
-                                         "слаби оценки, проекти, тестове и др."}]
+# ======================= Данни за избрания клас =======================
+def all_classes():
+    stu = load(sfile(), STUDENT_COLS)
+    return sorted(stu["Клас"].dropna().astype(str).unique())
 
 
-# ---------- Изчисления ----------
+def load_class(cls):
+    stu = load(sfile(), STUDENT_COLS)
+    gr = load(gfile(), GRADE_COLS)
+    stu["Клас"] = stu["Клас"].astype(str)
+    in_cls = stu["Клас"] == cls
+    names = set(stu.loc[in_cls, "Ученик"])
+    g_in = gr["Ученик"].isin(names)
+    st.session_state.students = stu[in_cls].reset_index(drop=True)
+    st.session_state.other_students = stu[~in_cls].reset_index(drop=True)
+    st.session_state.grades = gr[g_in].reset_index(drop=True)
+    st.session_state.other_grades = gr[~g_in].reset_index(drop=True)
+    st.session_state.loaded_class = cls
+    st.session_state.chat = [{"role": "assistant", "content": GREETING}]
+
+
+def persist():
+    """Записва избрания клас обратно при останалите класове."""
+    ss = st.session_state
+    save(pd.concat([ss.other_students, ss.students], ignore_index=True), sfile())
+    save(pd.concat([ss.other_grades, ss.grades], ignore_index=True), gfile())
+
+
+# ======================= Изчисления =======================
 def with_weights(df, weights):
     df = df.copy()
     df["Оценка"] = pd.to_numeric(df["Оценка"], errors="coerce")
@@ -198,16 +239,52 @@ def word(avg):
     return "Слаб (2)"
 
 
-# ---------- Чатбот (локален, без външен API) ----------
+def parse_grade(txt):
+    """Приема 5, 5.5, 5,5 ... и връща число 2–6 или None."""
+    try:
+        v = float(str(txt).replace(",", ".").strip())
+    except ValueError:
+        return None
+    return v if 2 <= v <= 6 else None
+
+
+def add_grades(rows):
+    new = pd.DataFrame(rows, columns=GRADE_COLS)
+    st.session_state.grades = pd.concat([st.session_state.grades, new], ignore_index=True)
+    persist()
+
+
+# ======================= Чатбот =======================
 def find_student(q, students):
     q = q.lower()
     for name in students["Ученик"].astype(str):
         if name.lower() in q:
             return name
-    for name in students["Ученик"].astype(str):  # само по малко име
+    for name in students["Ученик"].astype(str):
         if name.split()[0].lower() in q:
             return name
     return None
+
+
+def try_add_grade(q, students, grades):
+    """Чатбот команда: „Добави 6 на Иван Петров по математика тест“."""
+    ql = q.lower()
+    if not any(k in ql for k in ["добави", "запиши", "постави", "сложи"]):
+        return None
+    m = re.search(r"(?<![\d.,])([2-6](?:[.,]\d+)?)(?![\d])", q)
+    student = find_student(q, students)
+    if not m or not student:
+        return "За да запиша оценка, напишете оценка и ученик, напр.: „Добави 6 на Иван Петров по математика тест“."
+    grade = parse_grade(m.group(1))
+    if grade is None:
+        return "Оценката трябва да е между 2 и 6."
+    known = set(grades["Предмет"].dropna().astype(str)) | set(SUBJECTS)
+    subject = next((x for x in known if x.lower()[:6] in ql), None)
+    if not subject:
+        return "Кажете по кой предмет е оценката, напр.: „… по математика“."
+    gtype = next((t for t in TYPES if t.lower()[:-1] in ql), "Класна работа")
+    add_grades([[student, subject, gtype, grade, str(date.today()), ""]])
+    return f"✅ Записах **{grade:g}** на **{student}** по {subject} ({gtype}) за днес."
 
 
 def local_answer(q, grades, students, weighted, weights):
@@ -215,7 +292,7 @@ def local_answer(q, grades, students, weighted, weights):
     if grades.empty:
         return "Все още няма въведени оценки."
     student = find_student(q, students)
-    gtype = next((t for t in TYPES if t.lower()[:-1] in ql), None)  # "проект", "тест", ...
+    gtype = next((t for t in TYPES if t.lower()[:-1] in ql), None)
     subj = next((s for s in grades["Предмет"].dropna().unique() if str(s).lower() in ql), None)
 
     data = grades.copy()
@@ -252,9 +329,6 @@ def local_answer(q, grades, students, weighted, weights):
         return f"Топ ученици {scope}:\n" + "\n".join(
             f"{i}. {r['Ученик']}: {r['Среден успех']:.2f}" for i, (_, r) in enumerate(top.iterrows(), 1))
 
-    if any(k in ql for k in ["клас", "всички", "общ"]) and not gtype:
-        pass  # пада към общата справка
-
     class_avg = round(with_weights(data, weights)["Оценка"].mean(), 2)
     best = avg_df.sort_values("Среден успех", ascending=False).iloc[0]
     worst = avg_df.sort_values("Среден успех").iloc[0]
@@ -277,13 +351,123 @@ def claude_answer(q, grades, weighted, weights, api_key):
     return r.content[0].text
 
 
-# ---------- Странична лента ----------
+# ======================= Вход и регистрация =======================
+def logout():
+    keep = {"dark_pref", "_applied_dark"}
+    for k in list(st.session_state.keys()):
+        if k not in keep:
+            del st.session_state[k]
+
+
+def login_page():
+    st.markdown('<div class="banner">📒 Дневник за оценки</div>', unsafe_allow_html=True)
+    _, mid, _ = st.columns([1, 2, 1])
+    with mid:
+        t_in, t_up = st.tabs(["🔑 Вход", "📝 Регистрация"])
+        with t_in:
+            with st.form("login_form"):
+                u = st.text_input("Потребителско име")
+                p = st.text_input("Парола", type="password")
+                if st.form_submit_button("Вход", type="primary", use_container_width=True):
+                    users = load_users()
+                    rec = users.get(u.strip().lower())
+                    if rec and check_pw(p, rec):
+                        st.session_state.user = {"username": u.strip().lower(), "name": rec["name"]}
+                        st.rerun()
+                    else:
+                        st.error("Грешно потребителско име или парола.")
+        with t_up:
+            with st.form("signup_form"):
+                name = st.text_input("Име и фамилия", placeholder="напр. Мария Иванова")
+                u = st.text_input("Потребителско име", help="3–30 символа: малки латински букви, цифри, _ и -")
+                p1 = st.text_input("Парола (поне 6 символа)", type="password")
+                p2 = st.text_input("Повторете паролата", type="password")
+                demo = st.checkbox("Започни с демо данни (27 ученика)", value=True)
+                if st.form_submit_button("Създай профил", type="primary", use_container_width=True):
+                    uname = u.strip().lower()
+                    users = load_users()
+                    if not name.strip():
+                        st.error("Въведете име.")
+                    elif not re.fullmatch(r"[a-z0-9_-]{3,30}", uname):
+                        st.error("Потребителското име трябва да е 3–30 символа: латински букви, цифри, _ или -.")
+                    elif uname in users:
+                        st.error("Това потребителско име вече е заето.")
+                    elif len(p1) < 6:
+                        st.error("Паролата трябва да е поне 6 символа.")
+                    elif p1 != p2:
+                        st.error("Паролите не съвпадат.")
+                    else:
+                        salt, h = hash_pw(p1)
+                        users[uname] = {"name": name.strip(), "salt": salt, "hash": h}
+                        save_users(users)
+                        if demo:
+                            _s, _g = make_demo()
+                            save(_s, sfile(uname))
+                            save(_g, gfile(uname))
+                        st.session_state.user = {"username": uname, "name": name.strip()}
+                        st.rerun()
+
+
+def class_page():
+    st.markdown('<div class="banner">🎓 Изберете клас</div>', unsafe_allow_html=True)
+    st.markdown(f"### 👋 Здравейте, {st.session_state.user['name']}!")
+    classes = all_classes()
+    if classes:
+        st.write("С кой клас ще работите сега?")
+        cols = st.columns(min(len(classes), 4))
+        for i, c in enumerate(classes):
+            if cols[i % len(cols)].button(f"🎓 {c}", key=f"cls_{c}", use_container_width=True, type="primary"):
+                st.session_state.active_class = c
+                st.rerun()
+    else:
+        st.info("Все още нямате класове. Създайте първия си клас по-долу.")
+    with st.form("new_class"):
+        st.write("➕ **Нов клас**")
+        new = st.text_input("Име на класа", placeholder="напр. 8 Б")
+        if st.form_submit_button("Създай и влез"):
+            if new.strip():
+                st.session_state.active_class = new.strip()
+                st.rerun()
+            else:
+                st.error("Въведете име на класа.")
+    if st.button("🚪 Изход"):
+        logout()
+        st.rerun()
+
+
+if "user" not in st.session_state:
+    login_page()
+    st.stop()
+if not st.session_state.get("active_class"):
+    class_page()
+    st.stop()
+
+cls = st.session_state.active_class
+if st.session_state.get("loaded_class") != cls:
+    load_class(cls)
+
+# ======================= Странична лента =======================
+def _set_dark():
+    st.session_state.dark_pref = st.session_state.dark_w
+
+
 with st.sidebar:
+    st.markdown(f"👤 **{st.session_state.user['name']}**  \n🎓 Клас: **{cls}**")
+    c1, c2 = st.columns(2)
+    if c1.button("🔄 Клас", use_container_width=True, help="Смени класа"):
+        st.session_state.active_class = None
+        st.session_state.pop("loaded_class", None)
+        st.rerun()
+    if c2.button("🚪 Изход", use_container_width=True):
+        logout()
+        st.rerun()
+    st.divider()
     if st.button("💬 Чатбот" if not st.session_state.get("chat_open") else "✖ Затвори чатбота",
                  use_container_width=True, type="primary"):
         st.session_state.chat_open = not st.session_state.get("chat_open", False)
         st.rerun()
-    st.toggle("🌙 Тъмна тема  /  ☀️ Светла", key="dark")
+    st.toggle("🌙 Тъмна тема  /  ☀️ Светла", key="dark_w",
+              value=st.session_state.get("dark_pref", False), on_change=_set_dark)
     st.divider()
     st.header("⚙️ Настройки")
     weighted = st.toggle("Среден успех с тегла", value=False,
@@ -300,15 +484,16 @@ with st.sidebar:
                                 value=os.getenv("ANTHROPIC_API_KEY", ""))
     st.divider()
     with st.expander("🎲 Демо данни"):
-        st.caption("Заменя текущите ученици и оценки с 27 случайни ученици с добри оценки.")
+        st.caption(f"Заменя учениците и оценките на клас {cls} с 27 случайни ученика с добри оценки.")
         if st.button("Генерирай демо данни", use_container_width=True):
-            _s, _g = make_demo()
+            _s, _g = make_demo(cls)
             st.session_state.students, st.session_state.grades = _s, _g
-            save(_s, STUDENTS_FILE)
-            save(_g, GRADES_FILE)
+            persist()
             st.rerun()
 
-st.markdown('<div class="banner">📒 Дневник за оценки</div>', unsafe_allow_html=True)
+# ======================= Заглавие и карти =======================
+st.markdown(f'<div class="banner">📒 Дневник за оценки · клас {cls}</div>', unsafe_allow_html=True)
+st.caption("💡 Преместете мишката до левия или десния ръб на екрана, за да се покаже менюто.")
 
 _g = st.session_state.grades
 _avg = averages(_g, weighted, weights)
@@ -324,40 +509,73 @@ st.markdown(f"""
   <div class="card" style="background:linear-gradient(135deg,#e03131,#ff8787)"><div class="n">{_risk}</div><div class="t">⚠️ В риск (&lt;3.50)</div></div>
 </div>
 """, unsafe_allow_html=True)
+
 tab1, tab2, tab3, tab4 = st.tabs(["➕ Нова оценка", "📋 Дневник", "📊 Успех", "👩‍🎓 Ученици"])
 
 # ---------- Нова оценка ----------
 with tab1:
-    students = st.session_state.students
-    if students.empty:
-        st.info("Първо добавете ученици в раздел „Ученици“.")
+    names = st.session_state.students["Ученик"].tolist()
+    if not names:
+        st.info("В този клас още няма ученици. Добавете ги в раздел „Ученици“.")
     else:
-        classes = sorted(students["Клас"].astype(str).unique())
-        cls = st.selectbox("Клас", classes)
-        names = students[students["Клас"].astype(str) == cls]["Ученик"].tolist()
-        with st.form("add_grade", clear_on_submit=True):
-            c1, c2, c3 = st.columns(3)
-            student = c1.selectbox("Ученик", names)
-            subject = c2.text_input("Предмет", value=st.session_state.get("last_subject", ""))
-            gtype = c3.selectbox("Вид оценка", TYPES)
-            c4, c5 = st.columns(2)
-            grade = c4.number_input("Оценка", 2.0, 6.0, 5.0, 0.5)
-            gdate = c5.date_input("Дата", date.today())
-            note = st.text_input("Бележка (по желание)", placeholder="напр. Проект „Растения“")
-            if st.form_submit_button("Запиши оценката", type="primary"):
-                if not subject.strip():
-                    st.error("Въведете предмет.")
-                else:
-                    st.session_state.last_subject = subject.strip()
-                    new = pd.DataFrame([[student, subject.strip(), gtype, grade, str(gdate), note]],
-                                       columns=GRADE_COLS)
-                    st.session_state.grades = pd.concat([st.session_state.grades, new], ignore_index=True)
-                    save(st.session_state.grades, GRADES_FILE)
-                    st.success(f"Записана оценка {grade:g} ({gtype}) за {student}.")
+        mode_in = st.radio("Как да въведете?", ["✍️ Една оценка", "📝 Целия клас наведнъж"], horizontal=True)
+        if mode_in == "✍️ Една оценка":
+            with st.form("add_grade", clear_on_submit=True):
+                c1, c2, c3 = st.columns(3)
+                student = c1.selectbox("Ученик", names)
+                subject = c2.text_input("Предмет", value=st.session_state.get("last_subject", ""))
+                gtype = c3.selectbox("Вид оценка", TYPES)
+                c4, c5 = st.columns(2)
+                grade_txt = c4.text_input("Оценка (напишете 2–6)", placeholder="напр. 5 или 5.5")
+                gdate = c5.date_input("Дата", date.today())
+                note = st.text_input("Бележка (по желание)", placeholder="напр. Проект „Растения“")
+                if st.form_submit_button("Запиши оценката", type="primary"):
+                    grade = parse_grade(grade_txt)
+                    if not subject.strip():
+                        st.error("Въведете предмет.")
+                    elif grade is None:
+                        st.error("Оценката трябва да е число от 2 до 6 (напр. 5 или 5.5).")
+                    else:
+                        st.session_state.last_subject = subject.strip()
+                        add_grades([[student, subject.strip(), gtype, grade, str(gdate), note]])
+                        st.success(f"Записана оценка {grade:g} ({gtype}) за {student}.")
+        else:
+            st.caption("Напишете оценка до всеки ученик. Празните редове се пропускат.")
+            with st.form("bulk_grades"):
+                c1, c2, c3 = st.columns(3)
+                subject = c1.text_input("Предмет", value=st.session_state.get("last_subject", ""))
+                gtype = c2.selectbox("Вид оценка", TYPES)
+                gdate = c3.date_input("Дата", date.today())
+                note = st.text_input("Бележка (по желание)", placeholder="напр. Контролна по дроби")
+                table = pd.DataFrame({"Ученик": names, "Оценка": [""] * len(names)})
+                edited = st.data_editor(
+                    table, hide_index=True, use_container_width=True, disabled=["Ученик"],
+                    key=f"bulk_{cls}",
+                    column_config={"Оценка": st.column_config.TextColumn("Оценка (2–6)", max_chars=4)})
+                if st.form_submit_button("Запиши всички оценки", type="primary"):
+                    rows, bad = [], []
+                    for _, r in edited.iterrows():
+                        txt = str(r["Оценка"] or "").strip()
+                        if not txt:
+                            continue
+                        g = parse_grade(txt)
+                        if g is None:
+                            bad.append(f"{r['Ученик']} („{txt}“)")
+                        else:
+                            rows.append([r["Ученик"], subject.strip(), gtype, g, str(gdate), note])
+                    if not subject.strip():
+                        st.error("Въведете предмет.")
+                    elif not rows and not bad:
+                        st.warning("Не сте въвели нито една оценка.")
+                    else:
+                        if rows:
+                            st.session_state.last_subject = subject.strip()
+                            add_grades(rows)
+                            st.success(f"Записани са {len(rows)} оценки ({gtype}, {subject.strip()}).")
+                        if bad:
+                            st.error("Невалидни оценки (пропуснати): " + ", ".join(bad))
 
 # ---------- Дневник ----------
-with st.expander("", expanded=False):
-    pass
 with tab2:
     g = st.session_state.grades
     if g.empty:
@@ -381,7 +599,7 @@ with tab2:
         if st.button("💾 Запази промените"):
             rest = g[~mask]
             st.session_state.grades = pd.concat([rest, edited], ignore_index=True)
-            save(st.session_state.grades, GRADES_FILE)
+            persist()
             st.success("Запазено.")
             st.rerun()
 
@@ -400,6 +618,7 @@ with tab3:
         if mode == "Общо по ученик":
             res["Оценка словом"] = res["Среден успех"].apply(word)
             res = res.sort_values("Среден успех", ascending=False)
+
         def _color(v):
             if v < 3: c = "#ff8787"
             elif v < 3.5: c = "#ffa94d"
@@ -407,6 +626,7 @@ with tab3:
             elif v < 5.5: c = "#a9e34b"
             else: c = "#51cf66"
             return f"background-color: {c}; color: #1b1b1b; font-weight: 700"
+
         styler = res.style.format({"Среден успех": "{:.2f}"})
         styler = (styler.map if hasattr(styler, "map") else styler.applymap)(_color, subset=["Среден успех"])
         st.dataframe(styler, use_container_width=True, hide_index=True)
@@ -417,18 +637,20 @@ with tab3:
 
 # ---------- Ученици ----------
 with tab4:
-    st.caption("Добавяйте, редактирайте или изтривайте ученици.")
+    st.caption(f"Ученици в клас {cls}. Добавяйте, редактирайте или изтривайте.")
     ed = st.data_editor(st.session_state.students, num_rows="dynamic", use_container_width=True,
-                        key="students_editor")
+                        key="students_editor",
+                        column_config={"Клас": st.column_config.TextColumn("Клас", default=cls)})
     if st.button("💾 Запази учениците"):
-        st.session_state.students = ed.dropna(subset=["Ученик"]).reset_index(drop=True)
-        save(st.session_state.students, STUDENTS_FILE)
+        ed = ed.dropna(subset=["Ученик"]).copy()
+        ed["Клас"] = ed["Клас"].fillna(cls).replace("", cls)
+        st.session_state.students = ed.reset_index(drop=True)
+        persist()
+        load_class(cls)  # презарежда, ако някой ученик е преместен в друг клас
         st.success("Запазено.")
         st.rerun()
 
-# ---------- Плаващ чатбот (долу вдясно) ----------
-
-
+# ======================= Плаващ чатбот =======================
 with st.container(key="chat_fab"):
     if st.button("🤖", key="fab_btn", help="Отвори/затвори чатбота"):
         st.session_state.chat_open = not st.session_state.get("chat_open", False)
@@ -453,7 +675,10 @@ if st.session_state.get("chat_open"):
                     st.markdown(q)
                 with st.chat_message("assistant", avatar="🤖"):
                     try:
-                        if use_claude and api_key:
+                        ans = try_add_grade(q, st.session_state.students, st.session_state.grades)
+                        if ans:
+                            pass
+                        elif use_claude and api_key:
                             ans = claude_answer(q, st.session_state.grades, weighted, weights, api_key)
                         else:
                             ans = local_answer(q, st.session_state.grades, st.session_state.students,
@@ -462,3 +687,72 @@ if st.session_state.get("chat_open"):
                         ans = f"Грешка: {e}"
                     st.markdown(ans)
                 st.session_state.chat.append({"role": "assistant", "content": ans})
+
+# ======================= Менюто се крие и излиза от ръба на екрана =======================
+st.markdown("""
+<style>
+@media (hover: hover) {
+  [data-testid="stSidebar"] {
+    position: fixed !important; top: 0; bottom: 0; left: 0; right: auto;
+    height: 100vh !important; width: 340px !important; min-width: 340px !important;
+    z-index: 1000001; opacity: 0; box-shadow: none;
+    transform: translateX(-104%) !important;
+    transition: transform .45s cubic-bezier(.22,1,.36,1), opacity .35s ease, box-shadow .45s ease;
+  }
+  body.sb-right [data-testid="stSidebar"] {
+    left: auto !important; right: 0 !important; transform: translateX(104%) !important;
+  }
+  body.sb-open [data-testid="stSidebar"] {
+    transform: translateX(0) !important; opacity: 1; box-shadow: 0 0 45px rgba(0,0,0,.5);
+  }
+  [data-testid="stSidebarCollapseButton"], [data-testid="stExpandSidebarButton"],
+  [data-testid="stSidebarCollapsedControl"] {display: none !important;}
+  body::before, body::after {
+    content: ""; position: fixed; top: 0; bottom: 0; width: 5px; z-index: 1000000;
+    pointer-events: none; opacity: .6;
+    background: linear-gradient(180deg,#7048e8,#339af0,#51cf66);
+  }
+  body::before {left: 0;} body::after {right: 0;}
+}
+</style>
+""", unsafe_allow_html=True)
+
+components.html("""
+<script>
+(function () {
+  const win = window.parent, doc = win.document;
+  if (win.__sbHoverInit) return;
+  win.__sbHoverInit = true;
+  const body = doc.body, EDGE = 18;
+  let cur = null, hideT = null;
+
+  function show(side) {
+    if (cur === side) return;
+    clearTimeout(hideT);
+    if (cur && cur !== side) {            // от едната страна към другата
+      hide();
+      setTimeout(() => show(side), 420);
+      return;
+    }
+    body.classList.remove('sb-left', 'sb-right');
+    body.classList.add('sb-' + side);
+    requestAnimationFrame(() => body.classList.add('sb-open'));
+    cur = side;
+  }
+  function hide() { body.classList.remove('sb-open'); cur = null; }
+
+  doc.addEventListener('mousemove', function (e) {
+    const sb = doc.querySelector('[data-testid="stSidebar"]');
+    const r = sb ? sb.getBoundingClientRect() : null;
+    const overSb = cur && r && e.clientX >= r.left && e.clientX <= r.right &&
+                   e.clientY >= r.top && e.clientY <= r.bottom;
+    const overPopup = e.target && e.target.closest && e.target.closest('[data-baseweb="popover"]');
+    if (e.clientX <= EDGE) { clearTimeout(hideT); show('left'); }
+    else if (e.clientX >= win.innerWidth - EDGE) { clearTimeout(hideT); show('right'); }
+    else if (overSb || overPopup) { clearTimeout(hideT); }
+    else if (cur) { clearTimeout(hideT); hideT = setTimeout(hide, 250); }
+  });
+  doc.documentElement.addEventListener('mouseleave', hide);
+})();
+</script>
+""", height=0)
