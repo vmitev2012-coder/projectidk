@@ -359,53 +359,108 @@ def logout():
             del st.session_state[k]
 
 
+LOGIN_CSS = """
+<style>
+.block-container {padding-top: 2.2rem !important; max-width: 1100px;}
+.login-hero {text-align: center; margin: 0 auto 18px auto;}
+.login-logo {width: 92px; height: 92px; margin: 0 auto 10px; border-radius: 26px;
+    display: flex; align-items: center; justify-content: center; font-size: 3rem;
+    background: linear-gradient(135deg,#f03e3e,#f76707,#fab005,#40c057,#228be6,#7048e8);
+    box-shadow: 0 10px 28px rgba(112,72,232,.4);}
+.login-title {font-size: 2.2rem; font-weight: 800; line-height: 1.2;
+    background: linear-gradient(90deg,#7048e8,#228be6,#40c057);
+    -webkit-background-clip: text; background-clip: text; color: transparent;}
+.login-sub {opacity: .75; margin-top: 2px;}
+.chips {display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px;}
+.chip {padding: 5px 12px; border-radius: 999px; font-size: .85rem; font-weight: 600; color: #fff;}
+.st-key-login_card {background: #ffffff; border-radius: 24px; padding: 24px 26px 12px;
+    box-shadow: 0 14px 40px rgba(112,72,232,.22); border: 1px solid rgba(112,72,232,.18);}
+.st-key-login_card [data-baseweb="tab-list"] {gap: 0; background: #f3f0ff; border-radius: 14px; padding: 4px;}
+.st-key-login_card [data-baseweb="tab"] {flex: 1; justify-content: center; margin: 0;
+    border-radius: 10px !important; border-top: none !important; background: transparent !important;}
+.st-key-login_card [data-baseweb="tab"][aria-selected="true"] {
+    background: #ffffff !important; box-shadow: 0 2px 8px rgba(0,0,0,.14);}
+.st-key-login_card [data-baseweb="tab-highlight"], .st-key-login_card [data-baseweb="tab-border"] {display: none;}
+.st-key-login_card [data-testid="stForm"] {border: none; padding: 8px 0 0;}
+.st-key-login_card input {border-radius: 10px;}
+.st-key-login_card .stButton > button, .st-key-login_card [data-testid="stFormSubmitButton"] button {
+    height: 3rem; font-size: 1.05rem;}
+</style>
+"""
+LOGIN_CSS_DARK = """
+<style>
+.st-key-login_card {background: #1e1e2e !important; border-color: rgba(151,117,250,.35) !important;}
+.st-key-login_card [data-baseweb="tab-list"] {background: #2a2a3d !important;}
+.st-key-login_card [data-baseweb="tab"][aria-selected="true"] {background: #3d3d5c !important;}
+</style>
+"""
+
+
 def login_page():
-    st.markdown('<div class="banner">📒 Дневник за оценки</div>', unsafe_allow_html=True)
-    _, mid, _ = st.columns([1, 2, 1])
+    st.markdown(LOGIN_CSS + (LOGIN_CSS_DARK if dark else ""), unsafe_allow_html=True)
+    st.markdown("""
+<div class="login-hero">
+  <div class="login-logo">📒</div>
+  <div class="login-title">Дневник за оценки</div>
+  <div class="login-sub">Влезте в профила си или създайте нов</div>
+  <div class="chips">
+    <span class="chip" style="background:#f03e3e">📝 Оценки</span>
+    <span class="chip" style="background:#f08c00">📊 Успех</span>
+    <span class="chip" style="background:#2f9e44">🎓 Класове</span>
+    <span class="chip" style="background:#7048e8">🤖 Чатбот</span>
+  </div>
+</div>
+""", unsafe_allow_html=True)
+
+    _, mid, _ = st.columns([1, 1.5, 1])
     with mid:
-        t_in, t_up = st.tabs(["🔑 Вход", "📝 Регистрация"])
-        with t_in:
-            with st.form("login_form"):
-                u = st.text_input("Потребителско име")
-                p = st.text_input("Парола", type="password")
-                if st.form_submit_button("Вход", type="primary", use_container_width=True):
-                    users = load_users()
-                    rec = users.get(u.strip().lower())
-                    if rec and check_pw(p, rec):
-                        st.session_state.user = {"username": u.strip().lower(), "name": rec["name"]}
-                        st.rerun()
-                    else:
-                        st.error("Грешно потребителско име или парола.")
-        with t_up:
-            with st.form("signup_form"):
-                name = st.text_input("Име и фамилия", placeholder="напр. Мария Иванова")
-                u = st.text_input("Потребителско име", help="3–30 символа: малки латински букви, цифри, _ и -")
-                p1 = st.text_input("Парола (поне 6 символа)", type="password")
-                p2 = st.text_input("Повторете паролата", type="password")
-                demo = st.checkbox("Започни с демо данни (27 ученика)", value=True)
-                if st.form_submit_button("Създай профил", type="primary", use_container_width=True):
-                    uname = u.strip().lower()
-                    users = load_users()
-                    if not name.strip():
-                        st.error("Въведете име.")
-                    elif not re.fullmatch(r"[a-z0-9_-]{3,30}", uname):
-                        st.error("Потребителското име трябва да е 3–30 символа: латински букви, цифри, _ или -.")
-                    elif uname in users:
-                        st.error("Това потребителско име вече е заето.")
-                    elif len(p1) < 6:
-                        st.error("Паролата трябва да е поне 6 символа.")
-                    elif p1 != p2:
-                        st.error("Паролите не съвпадат.")
-                    else:
-                        salt, h = hash_pw(p1)
-                        users[uname] = {"name": name.strip(), "salt": salt, "hash": h}
-                        save_users(users)
-                        if demo:
-                            _s, _g = make_demo()
-                            save(_s, sfile(uname))
-                            save(_g, gfile(uname))
-                        st.session_state.user = {"username": uname, "name": name.strip()}
-                        st.rerun()
+        with st.container(key="login_card"):
+            t_in, t_up = st.tabs(["🔑 Вход", "📝 Регистрация"])
+            with t_in:
+                with st.form("login_form"):
+                    u = st.text_input("Потребителско име", placeholder="напр. maria_i")
+                    p = st.text_input("Парола", type="password", placeholder="Вашата парола")
+                    if st.form_submit_button("Вход", type="primary", use_container_width=True):
+                        users = load_users()
+                        rec = users.get(u.strip().lower())
+                        if rec and check_pw(p, rec):
+                            st.session_state.user = {"username": u.strip().lower(), "name": rec["name"]}
+                            st.rerun()
+                        else:
+                            st.error("Грешно потребителско име или парола.")
+                st.caption("Нямате профил? Отворете раздела „Регистрация“.")
+            with t_up:
+                with st.form("signup_form"):
+                    name = st.text_input("Име и фамилия", placeholder="напр. Мария Иванова")
+                    u = st.text_input("Потребителско име", placeholder="напр. maria_i",
+                                      help="3–30 символа: малки латински букви, цифри, _ и -")
+                    c1, c2 = st.columns(2)
+                    p1 = c1.text_input("Парола", type="password", placeholder="поне 6 символа")
+                    p2 = c2.text_input("Повторете паролата", type="password")
+                    demo = st.checkbox("Започни с демо данни (27 ученика)", value=True)
+                    if st.form_submit_button("Създай профил", type="primary", use_container_width=True):
+                        uname = u.strip().lower()
+                        users = load_users()
+                        if not name.strip():
+                            st.error("Въведете име.")
+                        elif not re.fullmatch(r"[a-z0-9_-]{3,30}", uname):
+                            st.error("Потребителското име трябва да е 3–30 символа: латински букви, цифри, _ или -.")
+                        elif uname in users:
+                            st.error("Това потребителско име вече е заето.")
+                        elif len(p1) < 6:
+                            st.error("Паролата трябва да е поне 6 символа.")
+                        elif p1 != p2:
+                            st.error("Паролите не съвпадат.")
+                        else:
+                            salt, h = hash_pw(p1)
+                            users[uname] = {"name": name.strip(), "salt": salt, "hash": h}
+                            save_users(users)
+                            if demo:
+                                _s, _g = make_demo()
+                                save(_s, sfile(uname))
+                                save(_g, gfile(uname))
+                            st.session_state.user = {"username": uname, "name": name.strip()}
+                            st.rerun()
 
 
 def class_page():
