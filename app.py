@@ -1,4 +1,3 @@
-
 import os
 from datetime import date
 
@@ -6,6 +5,48 @@ import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="Дневник за оценки", page_icon="📒", layout="wide")
+
+
+st.markdown("""
+<style>
+.stApp {background: linear-gradient(135deg,#fff0f6 0%,#f3f0ff 45%,#e7f5ff 100%);}
+[data-testid="stSidebar"] {background: linear-gradient(180deg,#7048e8 0%,#4263eb 50%,#1c7ed6 100%);}
+[data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] label, [data-testid="stSidebar"] p, [data-testid="stSidebar"] span {color:#ffffff !important;}
+[data-testid="stSidebar"] input {color:#262730 !important;}
+.stButton > button, .stDownloadButton > button {
+    border-radius: 12px; border: 2px solid #7950f2; font-weight: 600;
+}
+.stButton > button[kind="primary"], [data-testid="stBaseButton-primary"],
+[data-testid="stBaseButton-primaryFormSubmit"] {
+    background: linear-gradient(90deg,#ff6b6b,#ff922b); border: none; color: #fff;
+}
+.stTabs [data-baseweb="tab-list"] {gap: 8px;}
+.stTabs [data-baseweb="tab"] {
+    background: #ffffffaa; border-radius: 12px 12px 0 0; padding: 8px 16px; font-weight: 600;
+}
+.stTabs [data-baseweb="tab"]:nth-child(1) {border-top: 4px solid #ff6b6b;}
+.stTabs [data-baseweb="tab"]:nth-child(2) {border-top: 4px solid #fcc419;}
+.stTabs [data-baseweb="tab"]:nth-child(3) {border-top: 4px solid #51cf66;}
+.stTabs [data-baseweb="tab"]:nth-child(4) {border-top: 4px solid #339af0;}
+.stTabs [aria-selected="true"] {background: #ffffff;}
+.banner {
+    background: linear-gradient(90deg,#f03e3e,#f76707,#fab005,#40c057,#228be6,#7048e8);
+    color: #fff; padding: 18px 26px; border-radius: 18px; font-size: 2rem; font-weight: 800;
+    box-shadow: 0 6px 18px rgba(0,0,0,.18); margin-bottom: 14px;
+}
+.cards {display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px;}
+.card {flex: 1; min-width: 160px; color: #fff; padding: 14px 18px; border-radius: 16px;
+       box-shadow: 0 4px 12px rgba(0,0,0,.15);}
+.card .n {font-size: 2rem; font-weight: 800;} .card .t {opacity: .95;}
+.st-key-chat_panel {
+    position: fixed; bottom: 20px; right: 20px; width: 380px; max-width: 92vw;
+    z-index: 999999; background: #ffffff; color: #262730;
+    border: 3px solid #7950f2; border-radius: 18px;
+    box-shadow: 0 8px 30px rgba(112,72,232,.45); padding: 12px 14px;
+}
+</style>
+""", unsafe_allow_html=True)
 
 DATA_DIR = "data"
 STUDENTS_FILE = os.path.join(DATA_DIR, "students.csv")
@@ -154,6 +195,11 @@ def claude_answer(q, grades, weighted, weights, api_key):
 
 # ---------- Странична лента ----------
 with st.sidebar:
+    if st.button("💬 Чатбот" if not st.session_state.get("chat_open") else "✖ Затвори чатбота",
+                 use_container_width=True, type="primary"):
+        st.session_state.chat_open = not st.session_state.get("chat_open", False)
+        st.rerun()
+    st.divider()
     st.header("⚙️ Настройки")
     weighted = st.toggle("Среден успех с тегла", value=False,
                          help="Ако е изключено – обикновена средна аритметична.")
@@ -168,8 +214,23 @@ with st.sidebar:
         api_key = st.text_input("Anthropic API ключ", type="password",
                                 value=os.getenv("ANTHROPIC_API_KEY", ""))
 
-st.title("📒 Дневник за оценки")
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["➕ Нова оценка", "📋 Дневник", "📊 Успех", "👩‍🎓 Ученици", "🤖 Чатбот"])
+st.markdown('<div class="banner">📒 Дневник за оценки</div>', unsafe_allow_html=True)
+
+_g = st.session_state.grades
+_avg = averages(_g, weighted, weights)
+_all = round(with_weights(_g, weights)["Оценка"].mean(), 2) if not _avg.empty else 0
+_risk = int((_avg["Среден успех"] < 3.5).sum()) if not _avg.empty else 0
+_top = int((_avg["Среден успех"] >= 5.5).sum()) if not _avg.empty else 0
+st.markdown(f"""
+<div class="cards">
+  <div class="card" style="background:linear-gradient(135deg,#7048e8,#9775fa)"><div class="n">{len(st.session_state.students)}</div><div class="t">👩‍🎓 Ученици</div></div>
+  <div class="card" style="background:linear-gradient(135deg,#1c7ed6,#4dabf7)"><div class="n">{len(_g)}</div><div class="t">📝 Оценки</div></div>
+  <div class="card" style="background:linear-gradient(135deg,#2f9e44,#69db7c)"><div class="n">{_all:.2f}</div><div class="t">📊 Среден успех</div></div>
+  <div class="card" style="background:linear-gradient(135deg,#f08c00,#ffd43b)"><div class="n">{_top}</div><div class="t">🌟 Отличници</div></div>
+  <div class="card" style="background:linear-gradient(135deg,#e03131,#ff8787)"><div class="n">{_risk}</div><div class="t">⚠️ В риск (&lt;3.50)</div></div>
+</div>
+""", unsafe_allow_html=True)
+tab1, tab2, tab3, tab4 = st.tabs(["➕ Нова оценка", "📋 Дневник", "📊 Успех", "👩‍🎓 Ученици"])
 
 # ---------- Нова оценка ----------
 with tab1:
@@ -245,9 +306,18 @@ with tab3:
         if mode == "Общо по ученик":
             res["Оценка словом"] = res["Среден успех"].apply(word)
             res = res.sort_values("Среден успех", ascending=False)
-        st.dataframe(res, use_container_width=True, hide_index=True)
+        def _color(v):
+            if v < 3: c = "#ff8787"
+            elif v < 3.5: c = "#ffa94d"
+            elif v < 4.5: c = "#ffe066"
+            elif v < 5.5: c = "#a9e34b"
+            else: c = "#51cf66"
+            return f"background-color: {c}; color: #1b1b1b; font-weight: 700"
+        styler = res.style.format({"Среден успех": "{:.2f}"})
+        styler = (styler.map if hasattr(styler, "map") else styler.applymap)(_color, subset=["Среден успех"])
+        st.dataframe(styler, use_container_width=True, hide_index=True)
         if mode == "Общо по ученик":
-            st.bar_chart(res.set_index("Ученик")["Среден успех"])
+            st.bar_chart(res.set_index("Ученик")["Среден успех"], color="#7950f2")
         st.download_button("⬇️ Изтегли като CSV", res.to_csv(index=False).encode("utf-8-sig"),
                            "uspeh.csv", "text/csv")
 
@@ -262,25 +332,34 @@ with tab4:
         st.success("Запазено.")
         st.rerun()
 
-# ---------- Чатбот ----------
-with tab5:
-    st.caption("Примери: „Среден успех на Иван Петров“ · „Кои са слабите ученици?“ · "
-               "„Най-добрите по математика“ · „Как се справя Мария с проектите?“")
-    for m in st.session_state.chat:
-        with st.chat_message(m["role"]):
-            st.markdown(m["content"])
-    if q := st.chat_input("Задайте въпрос за оценките..."):
-        st.session_state.chat.append({"role": "user", "content": q})
-        with st.chat_message("user"):
-            st.markdown(q)
-        with st.chat_message("assistant"):
-            try:
-                if use_claude and api_key:
-                    ans = claude_answer(q, st.session_state.grades, weighted, weights, api_key)
-                else:
-                    ans = local_answer(q, st.session_state.grades, st.session_state.students,
-                                       weighted, weights)
-            except Exception as e:
-                ans = f"Грешка: {e}"
-            st.markdown(ans)
-        st.session_state.chat.append({"role": "assistant", "content": ans})
+# ---------- Плаващ чатбот (долу вдясно) ----------
+
+
+if st.session_state.get("chat_open"):
+    with st.container(key="chat_panel"):
+        h1, h2 = st.columns([5, 1])
+        h1.markdown("**🤖 Асистент за оценки**")
+        if h2.button("✖", key="close_chat"):
+            st.session_state.chat_open = False
+            st.rerun()
+        msgs = st.container(height=320)
+        q = st.chat_input("Попитайте за оценките...", key="chat_q")
+        with msgs:
+            for m in st.session_state.chat:
+                with st.chat_message(m["role"]):
+                    st.markdown(m["content"])
+            if q:
+                st.session_state.chat.append({"role": "user", "content": q})
+                with st.chat_message("user"):
+                    st.markdown(q)
+                with st.chat_message("assistant"):
+                    try:
+                        if use_claude and api_key:
+                            ans = claude_answer(q, st.session_state.grades, weighted, weights, api_key)
+                        else:
+                            ans = local_answer(q, st.session_state.grades, st.session_state.students,
+                                               weighted, weights)
+                    except Exception as e:
+                        ans = f"Грешка: {e}"
+                    st.markdown(ans)
+                st.session_state.chat.append({"role": "assistant", "content": ans})
